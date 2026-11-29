@@ -592,7 +592,7 @@
     var h = '<div class="cardwhere">' + (it.sn ? 'סצנה ' + it.sn + (sh ? ' · ' + esc(sh) : '') : 'סצנה לא ידועה') + '</div>';
     if (sugLoc && sugLoc.k === sugIdx) {
       if (sugLoc.found) h += '<div class="sugline"><span class="sugt">' + esc(sugLoc.style || "") + '</span>' + esc(String(sugLoc.text || "").trim().slice(0, 220)) + '</div>';
-      else h += '<div class="sugerr">הקטע שההצעה מצטטת לא נמצא בתסריט' + (sugLoc.key ? ': "' + esc(String(sugLoc.key).slice(0, 80)) + '"' : '') + '. אפשר לבקש מ-Claude לתקן (הוראה ל-Claude).</div>';
+      else h += '<div class="sugerr">הקטע שההצעה מצטטת לא נמצא בתסריט' + (sugLoc.key ? ': "' + esc(String(sugLoc.key).slice(0, 80)) + '"' : '') + '. אפשר לבקש מ-Claude לתקן (הוראה ל-Claude).</div>' + (sugLoc.dbg ? '<div class="sugdbg">' + esc(sugLoc.dbg) + '</div>' : '');
     }
     return h;
   }
@@ -667,7 +667,7 @@
     if (!it || !W.sugLocate) return;
     W.sugLocate({ sn: it.sn, ops: it.ops }).then(function (r) {
       if (sugIdx !== k) return;
-      sugLoc = { k: k, found: !!(r && r.found), text: r && r.text, style: r && r.style, key: r && r.key };
+      sugLoc = { k: k, found: !!(r && r.found), text: r && r.text, style: r && r.style, key: r && r.key, dbg: r && r.dbg };
       if (view === "sugs") renderList();
     }).catch(function (er) { sugMsg = (er && er.message) || String(er); renderList(); });
   }
@@ -771,7 +771,7 @@
       return;
     }
     var sf = e.target.closest(".sugfind");
-    if (sf && it) { W.sugLocate({ sn: it.sn, ops: [{ op: "delete", old: sf.dataset.find }] }).then(function (r) { if (!r || !r.found) { sugMsg = "לא נמצא בתסריט: \"" + sf.dataset.find.slice(0, 60) + "\""; renderList(); } }).catch(showErr); return; }
+    if (sf && it) { W.sugLocate({ sn: it.sn, ops: [{ op: "delete", old: sf.dataset.find }] }).then(function (r) { if (!r || !r.found) { sugMsg = "לא נמצא בתסריט: \"" + sf.dataset.find.slice(0, 60) + "\"" + (r && r.dbg ? " · " + r.dbg : ""); renderList(); } }).catch(showErr); return; }
     if (!sugListMode && e.target.closest(".cardwhere, .sugline")) sugShow(sugIdx);
   }
   document.addEventListener("input", function (e) {

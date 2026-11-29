@@ -878,7 +878,22 @@
               wp.select("Select");
               return ctx.sync().then(function () { return { found: true, text: wp.text, style: wp.style, para: true }; });
             }
-            if (!h) return { found: false, key: ks[0] };
+            if (!h) {
+              // diagnostics: what the panel reads in the paragraph that shares the longest word with the quote
+              var words = normMap(String(o.op === "add" ? o.after : o.old)).s.split(" ").sort(function (x, y) { return y.length - x.length; });
+              var w = words[0] || "", pi = -1;
+              ps.items.forEach(function (p, i) { if (pi < 0 && w && String(p.text || "").indexOf(w) >= 0) pi = i; });
+              var dbg = "פסקאות: " + ps.items.length + ", סצנות: " + sr.idx.length + ", מילה: " + w + ", ";
+              if (pi < 0) dbg += "המילה לא נמצאה באף פסקה";
+              else {
+                var pt = String(ps.items[pi].text || "");
+                dbg += "פסקה " + pi + " (" + ps.items[pi].style + "): " + pt.slice(0, 70) + " | קודים: " +
+                  pt.slice(0, 12).split("").map(function (c) { return c.charCodeAt(0).toString(16); }).join(" ");
+              }
+              var kq = String(o.op === "add" ? o.after : o.old);
+              dbg += " | ציטוט: " + kq.slice(0, 12).split("").map(function (c) { return c.charCodeAt(0).toString(16); }).join(" ");
+              return { found: false, key: ks[0], dbg: dbg };
+            }
             var p = h.paragraphs.getFirst();
             p.load("text,style");
             h.font.load("highlightColor");

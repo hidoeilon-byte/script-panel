@@ -482,3 +482,4 @@ body.noheader #styles, body.noheader .status, body.noheader #locbox { display: n
 .cardwhere { cursor:pointer; }
 .sugfind { cursor:pointer; }
 .sugfind:hover { background:#fff7cc; border-radius:4px; }
+.sugdbg { font-size:10.5px; color:#666; direction:rtl; margin-top:3px; word-break:break-all; user-select:text; }
