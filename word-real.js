@@ -879,6 +879,15 @@
               return ctx.sync().then(function () { return { found: true, text: wp.text, style: wp.style, para: true }; });
             }
             if (!h) {
+              // maybe the change is already in the script (Claude, or the writer, put it in): look for the new text
+              var newT = "";
+              it.ops.some(function (x) { newT = x.op === "replace" ? x.neu : x.op === "add" ? (x.lines[0] || {}).text : ""; return !!newT; });
+              var nk = newT ? resolveKey(ps, searchOrder(ps, sr, k), newT) : null;
+              if (nk) {
+                var np = ps.items[nk.pi];
+                np.select("Select");
+                return ctx.sync().then(function () { return { found: false, already: true, text: np.text, style: np.style }; });
+              }
               // diagnostics: what the panel reads in the paragraph that shares the longest word with the quote
               var words = normMap(String(o.op === "add" ? o.after : o.old)).s.split(" ").sort(function (x, y) { return y.length - x.length; });
               var w = words[0] || "", pi = -1;
