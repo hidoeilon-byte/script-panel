@@ -41,6 +41,43 @@
       .forEach(function (x) { x = String(x).slice(0, 250); if (x && v.indexOf(x) < 0) v.push(x); });
     return v;
   }
+  // letters and digits only, one space between words, with the index of every kept character in the original text
+  function isWordCh(c) { return /[\u05D0-\u05EA\u0591-\u05C7A-Za-z0-9]/.test(c); }
+  function normMap(t) {
+    var s = "", map = [], sp = true;
+    for (var i = 0; i < t.length; i++) {
+      var c = t.charAt(i);
+      if (isWordCh(c)) { s += c; map.push(i); sp = false; }
+      else if (!sp) { s += " "; map.push(i); sp = true; }
+    }
+    if (sp && s.length) { s = s.slice(0, -1); map.pop(); }
+    return { s: s, map: map };
+  }
+  // finds the quoted passage by its words, ignoring punctuation and hidden marks, and returns it as the script writes it.
+  // order = paragraph indexes to look in. Returns {pi, text} or null
+  function resolveKey(ps, order, key) {
+    var raw = String(key || "").replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "").trim();
+    var kn = normMap(raw).s;
+    if (!kn) return null;
+    var lead = (raw.match(/^[^\s\u05D0-\u05EAA-Za-z0-9]+/) || [""])[0].length;
+    var trail = (raw.match(/[^\s\u05D0-\u05EAA-Za-z0-9]+$/) || [""])[0].length;
+    for (var n = 0; n < order.length; n++) {
+      var i = order[n], t = ps.items[i].text || "", m = normMap(t), at = m.s.indexOf(kn);
+      if (at < 0) continue;
+      var st = m.map[at], en = m.map[at + kn.length - 1];
+      while (lead > 0 && st > 0 && !isWordCh(t.charAt(st - 1)) && !/\s/.test(t.charAt(st - 1))) { st--; lead--; }
+      while (trail > 0 && en < t.length - 1 && !isWordCh(t.charAt(en + 1)) && !/\s/.test(t.charAt(en + 1))) { en++; trail--; }
+      return { pi: i, text: t.slice(st, en + 1) };
+    }
+    return null;
+  }
+  // paragraph indexes: the scene first, then the rest of the script
+  function searchOrder(ps, sr, k) {
+    var all = ps.items.map(function (p, i) { return i; });
+    if (!(k >= 0 && k < sr.idx.length)) return all;
+    var a = sr.idx[k], b = k + 1 < sr.idx.length ? sr.idx[k + 1] - 1 : ps.items.length - 1;
+    return all.slice(a, b + 1).concat(all.slice(0, a), all.slice(b + 1));
+  }
   function firstHit(list) { for (var i = 0; i < list.length; i++) { if (list[i].items[0]) return { h: list[i].items[0], i: i }; } return null; }
 
   // the operations of one suggestion: search in anchorPara first, then the whole body; marks the new text green.
@@ -827,14 +864,21 @@
             hp.select("Select");
             return ctx.sync().then(function () { return { found: true, text: hp.text, style: hp.style }; });
           }
-          var ks = keyVariants(o.op === "add" ? o.after : o.old), sq = [], bq = [];
+          var rk = resolveKey(ps, searchOrder(ps, sr, k), o.op === "add" ? o.after : o.old);
+          var ks = (rk ? [rk.text.slice(0, 250)] : []).concat(keyVariants(o.op === "add" ? o.after : o.old)), sq = [], bq = [];
           ks.forEach(function (x) {
             if (inSc) { var a = sr.range(k).search(x, { matchCase: true }); a.load("items"); sq.push(a); }
             var b = body.search(x, { matchCase: true }); b.load("items"); bq.push(b);
           });
           return ctx.sync().then(function () {
             var m = firstHit(sq) || firstHit(bq), h = m && m.h;
-            if (!h) return { found: false, key: ks[1] || ks[0] };
+            if (!h && rk) {
+              // the words are there but Word's search does not match them: show the whole paragraph
+              var wp = ps.items[rk.pi];
+              wp.select("Select");
+              return ctx.sync().then(function () { return { found: true, text: wp.text, style: wp.style, para: true }; });
+            }
+            if (!h) return { found: false, key: ks[0] };
             var p = h.paragraphs.getFirst();
             p.load("text,style");
             h.font.load("highlightColor");
@@ -861,8 +905,13 @@
           var sr = sceneRanges(ps), k = it.sn - 1, inSc = k >= 0 && k < sr.idx.length;
           var sc = it.ops.filter(function (o) { return o.op === "scene"; })[0];
           if (!sc) {
-            var scope = inSc ? sr.range(k) : body.getRange("Whole");
-            return applyOps(ctx, { ops: it.ops }, scope, scope);
+            var scope = inSc ? sr.range(k) : body.getRange("Whole"), order = searchOrder(ps, sr, k);
+            var ops = it.ops.map(function (o) {
+              var c = JSON.parse(JSON.stringify(o)), f = o.op === "add" ? "after" : "old", rk = resolveKey(ps, order, o[f]);
+              if (rk) c[f] = rk.text;
+              return c;
+            });
+            return applyOps(ctx, { ops: ops }, scope, scope);
           }
           // a rewrite of the whole scene: the heading stays, the body is replaced
           if (!inSc) throw new Error("לא ידוע איזו סצנה לשכתב");

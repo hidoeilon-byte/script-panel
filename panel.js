@@ -579,11 +579,12 @@
   function sugOpen() { return (sugList || []).map(function (it, k) { return k; }).filter(function (k) { return sugList[k].state === "new" || sugList[k].state === "bad"; }); }
   function sugOpsHtml(it) {
     return it.ops.map(function (o) {
-      if (o.op === "replace") return '<div class="sugl"><span class="sugt">במקום</span><s>' + esc(o.old) + '</s></div><div class="sugl"><span class="sugt">יבוא</span>' + esc(o.neu) + '</div>';
-      if (o.op === "delete") return '<div class="sugl"><span class="sugt">מחק</span><s>' + esc(o.old) + '</s></div>';
-      if (o.op === "delpara") return '<div class="sugl"><span class="sugt">מחק פסקה</span><s>' + esc(o.old) + '</s></div>';
+      var fd = function (q) { return ' sugfind" data-find="' + esc(q) + '" title="קפוץ למקום בתסריט'; };
+      if (o.op === "replace") return '<div class="sugl' + fd(o.old) + '"><span class="sugt">במקום</span><s>' + esc(o.old) + '</s></div><div class="sugl"><span class="sugt">יבוא</span>' + esc(o.neu) + '</div>';
+      if (o.op === "delete") return '<div class="sugl' + fd(o.old) + '"><span class="sugt">מחק</span><s>' + esc(o.old) + '</s></div>';
+      if (o.op === "delpara") return '<div class="sugl' + fd(o.old) + '"><span class="sugt">מחק פסקה</span><s>' + esc(o.old) + '</s></div>';
       var ls = o.lines.map(function (ln) { return '<div class="sugl"><span class="sugt">' + esc(ln.style) + '</span>' + esc(ln.text) + '</div>'; }).join("");
-      return (o.op === "scene" ? '<div class="sugi"><b>שכתוב של כל הסצנה</b> (הכותרת נשארת). "צריך תיקון" מחזיר אותה.</div>' : '<div class="sugi">אחרי: ' + esc(o.after) + '</div>') + ls;
+      return (o.op === "scene" ? '<div class="sugi"><b>שכתוב של כל הסצנה</b> (הכותרת נשארת). "צריך תיקון" מחזיר אותה.</div>' : '<div class="sugi' + fd(o.after) + '">אחרי: ' + esc(o.after) + '</div>') + ls;
     }).join('<div class="sugsep"></div>');
   }
   function sugWhere(it) {
@@ -769,6 +770,8 @@
       sugSave(); sugFix = null; sugShow(sugIdx);
       return;
     }
+    var sf = e.target.closest(".sugfind");
+    if (sf && it) { W.sugLocate({ sn: it.sn, ops: [{ op: "delete", old: sf.dataset.find }] }).then(function (r) { if (!r || !r.found) { sugMsg = "לא נמצא בתסריט: \"" + sf.dataset.find.slice(0, 60) + "\""; renderList(); } }).catch(showErr); return; }
     if (!sugListMode && e.target.closest(".cardwhere, .sugline")) sugShow(sugIdx);
   }
   document.addEventListener("input", function (e) {
