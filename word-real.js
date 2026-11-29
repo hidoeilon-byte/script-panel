@@ -789,6 +789,167 @@
       } catch (e) {}
     },
 
+    // ---- suggestions from Claude's chat answer, inserted as tracked changes ----
+    sugSupport: function () {
+      var r = Office.context.requirements;
+      return { track: r.isSetSupported("WordApi", "1.4"), review: r.isSetSupported("WordApi", "1.6") };
+    },
+
+    // items = [{id, sn, ops}] (ops as parseSug). Every suggestion is found first, then inserted on its own with
+    // tracking on, and gets bookmarks zSug<id>_<n> over everything it changed. Returns [{ok, err, bms}] per item.
+    sugMark: function (items) {
+      var mode0 = null;
+      var quoteVariants = function (k) {
+        var v = [k], a = k.replace(/״/g, '"').replace(/׳/g, "'"), b = k.replace(/"/g, "״").replace(/'/g, "׳");
+        [a, b, k.replace(/\s+/g, " ").trim()].forEach(function (x) { if (v.indexOf(x) < 0) v.push(x); });
+        return v.map(function (x) { return x.slice(0, 250).replace(/\^/g, "^^"); });
+      };
+      return run(function (ctx) {
+        var doc = ctx.document, body = doc.body;
+        doc.load("changeTrackingMode");
+        var ps = body.paragraphs;
+        ps.load("items/style,items/text");
+        return ctx.sync().then(function () {
+          mode0 = doc.changeTrackingMode;
+          var sr = sceneRanges(ps);
+          // queue every search: inside the scene first, then the whole script
+          var finds = items.map(function (it) {
+            var k = it.sn - 1, scRange = k >= 0 && k < sr.idx.length ? sr.range(k) : null;
+            return it.ops.map(function (o) {
+              if (o.op === "scene") return null;
+              var key = o.op === "add" ? o.after : o.old, q = [];
+              if (!key) return null;
+              var keys = quoteVariants(key);
+              if (o.op === "delete") keys = keys.map(function (x) { return x + " "; }).concat(keys);   // take the following space too
+              if (o.op === "add" || o.op === "delpara") {
+                var short = textNorm(key).split(" ").slice(0, 5).join(" ");
+                if (short && short !== key) keys = keys.concat(quoteVariants(short));
+              }
+              keys.forEach(function (x) {
+                if (scRange) { var a = scRange.search(x, { matchCase: false }); a.load("items"); q.push(a); }
+                var b = body.search(x, { matchCase: false }); b.load("items"); q.push(b);
+              });
+              return q;
+            });
+          });
+          return ctx.sync().then(function () {
+            var out = [];
+            var chain = Promise.resolve();
+            items.forEach(function (it, i) {
+              chain = chain.then(function () {
+                var hits = [], err = "";
+                it.ops.forEach(function (o, j) {
+                  if (o.op === "scene") {
+                    if (!(it.sn >= 1 && it.sn <= sr.idx.length)) err = err || "לא ידוע איזו סצנה לשכתב";
+                    hits.push(null); return;
+                  }
+                  var q = finds[i][j], h = null;
+                  (q || []).some(function (c) { h = c.items[0] || null; return !!h; });
+                  if (!h) err = err || "לא נמצא בתסריט: \"" + String(o.op === "add" ? o.after : o.old).slice(0, 40) + "\"";
+                  hits.push(h);
+                });
+                if (err) { out.push({ ok: false, err: err, bms: [] }); return; }
+                var marks = [];
+                doc.changeTrackingMode = "TrackAll";
+                it.ops.forEach(function (o, j) {
+                  var h = hits[j];
+                  if (o.op === "replace") {
+                    var r = h.insertText(o.neu, "After");
+                    h.delete();
+                    marks.push(h.expandTo(r));
+                  } else if (o.op === "delete") {
+                    h.delete(); marks.push(h);
+                  } else if (o.op === "delpara") {
+                    var pp = h.paragraphs.getFirst(), rr = pp.getRange("Whole");
+                    pp.delete(); marks.push(rr);
+                  } else if (o.op === "add") {
+                    var base = h.paragraphs.getLast(), first = null;
+                    o.lines.forEach(function (ln) {
+                      base = base.insertParagraph(ln.text, "After");
+                      base.style = ln.style;
+                      if (!first) first = base;
+                    });
+                    marks.push(first.getRange("Whole").expandTo(base.getRange("Whole")));
+                  } else if (o.op === "scene") {
+                    var k = it.sn - 1, hi = sr.idx[k], end = k + 1 < sr.idx.length ? sr.idx[k + 1] - 1 : ps.items.length - 1;
+                    var head = ps.items[hi], b2 = head, f2 = null;
+                    o.lines.filter(function (ln) { return ln.style !== "כותרת סצנה"; }).forEach(function (ln) {
+                      b2 = b2.insertParagraph(ln.text, "After");
+                      b2.style = ln.style;
+                      if (!f2) f2 = b2;
+                    });
+                    var last = b2;
+                    for (var x = hi + 1; x <= end; x++) { ps.items[x].delete(); last = ps.items[x]; }
+                    if (f2) marks.push(f2.getRange("Whole").expandTo(last.getRange("Whole")));
+                  }
+                });
+                // bookmarks with tracking off, so they are not part of the suggestion
+                doc.changeTrackingMode = mode0;
+                var bms = marks.map(function (m, n) { var nm = "zSug" + it.id + "_" + n; m.insertBookmark(nm); return nm; });
+                return ctx.sync().then(function () { out.push({ ok: true, err: "", bms: bms }); }, function (e) {
+                  doc.changeTrackingMode = mode0;
+                  return ctx.sync().catch(function () {}).then(function () { out.push({ ok: false, err: (e && e.message) || String(e), bms: [] }); });
+                });
+              });
+            });
+            return chain.then(function () {
+              var firstOk = out.filter(function (o) { return o.ok; })[0];
+              if (firstOk) doc.getBookmarkRangeOrNullObject(firstOk.bms[0]).select("Start");
+              doc.changeTrackingMode = mode0;
+              return ctx.sync().then(function () { return out; });
+            });
+          });
+        });
+      }).catch(function (e) {
+        // never leave tracking on after an error
+        if (mode0 === null) throw e;
+        return run(function (c2) { c2.document.changeTrackingMode = mode0; return c2.sync(); }).then(function () { throw e; }, function () { throw e; });
+      });
+    },
+
+    // accept (true) or reject (false) the tracked changes under these bookmarks, then drop the bookmarks
+    sugResolve: function (bms, accept) {
+      if (!Office.context.requirements.isSetSupported("WordApi", "1.6"))
+        return Promise.reject(new Error("הגרסה הזו של Word לא מאפשרת לאשר מהחלונית. אשר או דחה בלשונית \"סקירה\" של Word."));
+      return run(function (ctx) {
+        var rs = bms.map(function (nm) { var r = ctx.document.getBookmarkRangeOrNullObject(nm); r.load("isNullObject"); return r; });
+        return ctx.sync().then(function () {
+          rs.forEach(function (r) {
+            if (r.isNullObject) return;
+            var tc = r.getTrackedChanges();
+            if (accept) tc.acceptAll(); else tc.rejectAll();
+          });
+          return ctx.sync();
+        }).then(function () {
+          bms.forEach(function (nm) { try { ctx.document.deleteBookmark(nm); } catch (e) {} });
+          return ctx.sync().catch(function () {});
+        });
+      });
+    },
+
+    // how many tracked changes are still under each bookmark (-1 = the bookmark is gone); null when Word can't tell
+    sugStatus: function (bms) {
+      if (!bms.length || !Office.context.requirements.isSetSupported("WordApi", "1.6")) return Promise.resolve(null);
+      return run(function (ctx) {
+        var rs = bms.map(function (nm) { var r = ctx.document.getBookmarkRangeOrNullObject(nm); r.load("isNullObject"); return r; });
+        return ctx.sync().then(function () {
+          var tcs = rs.map(function (r) { if (r.isNullObject) return null; var t = r.getTrackedChanges(); t.load("items"); return t; });
+          return ctx.sync().then(function () {
+            var m = {};
+            bms.forEach(function (nm, i) { m[nm] = tcs[i] ? tcs[i].items.length : -1; });
+            return m;
+          });
+        });
+      });
+    },
+
+    loadSugs: function () {
+      try { return Office.context.document.settings.get("scenePanel.sugs") || null; } catch (e) { return null; }
+    },
+    saveSugs: function (data) {
+      try { var st = Office.context.document.settings; st.set("scenePanel.sugs", data); st.saveAsync(); } catch (e) {}
+    },
+
     loadChars: function () {
       try { return Office.context.document.settings.get("scenePanel.chars") || []; } catch (e) { return []; }
     },
