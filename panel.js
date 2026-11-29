@@ -530,8 +530,13 @@
   }
   document.addEventListener("input", function (e) { if (e.target && e.target.id === "charsreply") charsReplyText = e.target.value; });
 
-  // ---- suggestions: Claude ends a chat answer with a "הצעות לתסריט" block; it goes into the script as tracked changes ----
-  var sugList = null, sugReply = "", sugStat = "", sugSetupOpen = null, sugBusy = false, sugLastCheck = 0;
+  // ---- suggestions: Claude ends a chat answer with a "הצעות לתסריט" block; the panel walks them one card at a time,
+  //      like the comparison card: the passage is marked yellow, "הכנס" puts the change in green, then "טופל" / "צריך תיקון"
+  var sugList = null, sugReply = "", sugStat = "", sugSetupOpen = null, sugIdx = 0, sugListMode = false;
+  var sugLoc = null;        // {k, found, text, style}: where the current card is in the script
+  var sugDone = null;       // {k, undo}: just inserted, waiting for "טופל" or "צריך תיקון"
+  var sugFix = null;        // {k, text, reply}: instruction to Claude for this card
+  var sugRound = false, sugMsg = "", sugLocK = -1;
   var SUG_FMT = "כשאתה מציע שינויים בתסריט, אל תשנה את המסמך. בסוף התשובה הוסף בלוק קוד (```) שמתחיל בשורה \"הצעות לתסריט:\". לכל הצעה: שורה \"הצעה N | סצנה M | למה: הסבר קצר\" (M = מספר הסצנה לפי סדר הכותרות), ואחריה הפעולות: \"במקום: \" עם קטע מדויק מהתסריט ושורה \"יבוא: \" עם הטקסט החדש; \"מחק: \" עם קטע מדויק; \"מחק פסקה: \" עם קטע מדויק מהפסקה; \"אחרי: \" עם קטע מדויק מהפסקה שאחריה נכנסות פסקאות חדשות, ושורה לכל פסקה שמתחילה ב-[תיאור], [דמות], [דיאלוג] או [הערת בימוי]; או \"החלף סצנה:\" ואחריו כל הסצנה החדשה בלי הכותרת. קטע מדויק = מילה במילה מהתסריט, בלי מירכאות מסביב, עד 100 תווים, וארוך מספיק כדי שיופיע רק פעם אחת. כל הצעה עומדת בפני עצמה: שתי הצעות לא נוגעות באותו טקסט.";
   function unq(t) { return String(t || "").trim().replace(/^["“”«'`]+/, "").replace(/["“”»'`]+$/, "").trim(); }
   // the block may come with markdown around it: code fences, bold, bullets, numbering
@@ -566,121 +571,210 @@
       return { n: c.n, sn: c.sn, why: c.why, ops: sg.ops, state: err ? "bad" : "new", err: err, bms: [] };
     });
   }
-  function sugSave() { if (W.saveSugs) W.saveSugs(sugList); }
+  function sugSave() {
+    if (W.saveSugs) W.saveSugs((sugList || []).map(function (it) { return { n: it.n, sn: it.sn, why: it.why, ops: it.ops, state: it.state, err: it.err }; }));
+  }
+  function sugOpen() { return (sugList || []).map(function (it, k) { return k; }).filter(function (k) { return sugList[k].state === "new" || sugList[k].state === "bad"; }); }
   function sugOpsHtml(it) {
     return it.ops.map(function (o) {
       if (o.op === "replace") return '<div class="sugl"><span class="sugt">במקום</span><s>' + esc(o.old) + '</s></div><div class="sugl"><span class="sugt">יבוא</span>' + esc(o.neu) + '</div>';
       if (o.op === "delete") return '<div class="sugl"><span class="sugt">מחק</span><s>' + esc(o.old) + '</s></div>';
       if (o.op === "delpara") return '<div class="sugl"><span class="sugt">מחק פסקה</span><s>' + esc(o.old) + '</s></div>';
       var ls = o.lines.map(function (ln) { return '<div class="sugl"><span class="sugt">' + esc(ln.style) + '</span>' + esc(ln.text) + '</div>'; }).join("");
-      return (o.op === "scene" ? '<div class="sugi">שכתוב של כל הסצנה:</div>' : '<div class="sugi">אחרי: ' + esc(o.after) + '</div>') + ls;
-    }).join("");
+      return (o.op === "scene" ? '<div class="sugi"><b>שכתוב של כל הסצנה</b> (הכותרת נשארת). "צריך תיקון" מחזיר אותה.</div>' : '<div class="sugi">אחרי: ' + esc(o.after) + '</div>') + ls;
+    }).join('<div class="sugsep"></div>');
   }
-  var SUG_STATE = { "new": "", bad: "לא אפשר להכניס", miss: "לא נמצא", open: "ממתין לאישור", ok: "אושר", no: "נדחה", word: "טופל ב-Word" };
+  function sugWhere(it) {
+    var sh = it.sn && scenes[it.sn - 1] ? scenes[it.sn - 1].h : "";
+    var h = '<div class="cardwhere">' + (it.sn ? 'סצנה ' + it.sn + (sh ? ' · ' + esc(sh) : '') : 'סצנה לא ידועה') + '</div>';
+    if (sugLoc && sugLoc.k === sugIdx) {
+      if (sugLoc.found) h += '<div class="sugline"><span class="sugt">' + esc(sugLoc.style || "") + '</span>' + esc(String(sugLoc.text || "").trim().slice(0, 220)) + '</div>';
+      else h += '<div class="sugerr">הקטע שההצעה מצטטת לא נמצא בתסריט. אפשר לבקש מ-Claude לתקן (הוראה ל-Claude).</div>';
+    }
+    return h;
+  }
+  var SUG_STATE = { "new": "פתוחה", bad: "לא אפשר להכניס", done: "הוכנסה", kept: "טופל בלי שינוי" };
   function sugsBox() {
     if (sugList === null) sugList = (W.loadSugs && W.loadSugs()) || [];
-    var sup = W.sugSupport ? W.sugSupport() : { track: true, review: true };
-    if (!sup.track) return '<div class="toolnote">הגרסה הזו של Word לא תומכת במעקב שינויים מהחלונית. צריך לעדכן את Word.</div>';
-    var open = sugList.filter(function (x) { return x.state === "open"; }).length;
-    var items = sugList.map(function (it, k) {
-      var st = SUG_STATE[it.state] || "";
-      return '<div class="sugcard s-' + it.state + '" data-k="' + k + '">' +
-        '<div class="sughead"><b>הצעה ' + it.n + (it.sn ? ' · סצנה ' + it.sn : '') + '</b>' + (st ? '<span class="sugst">' + st + '</span>' : '') + '</div>' +
-        (it.why ? '<div class="sugwhy">' + esc(it.why) + '</div>' : '') +
-        sugOpsHtml(it) +
-        (it.err ? '<div class="sugerr">' + esc(it.err) + '</div>' : '') +
-        (it.state === "open" ? '<div class="sugbtns"><button class="lb on sugyes" data-k="' + k + '">אשר</button><button class="lb sugno" data-k="' + k + '">דחה</button><button class="lb suggo" data-k="' + k + '">הראה במסמך</button></div>' : '') +
-        '</div>';
-    }).join("");
     if (sugSetupOpen === null) sugSetupOpen = !sugList.length;
-    var top = sugList.length ? '<div class="beattop">' +
-      (open ? '<button class="lb on" id="sugallyes">אשר הכל (' + open + ')</button><button class="lb" id="sugallno">דחה הכל</button>' : '') +
-      (sugSetupOpen ? '' : '<button class="lb" id="sugnew">▾ הצעות חדשות</button>') + '</div>' : '';
-    var setup = !sugSetupOpen ? '' :
-      '<div class="toolh">תשובת Claude</div>' +
-      '<textarea id="sugreply" rows="5" placeholder="העתק מ-Claude את כל התשובה, עם הבלוק &quot;הצעות לתסריט&quot; שבסוף, והדבק כאן">' + esc(sugReply) + '</textarea>' +
-      '<button class="lb on" id="sugapply">הצג במסמך</button> ' + (sugList.length ? '<button class="lb" id="sugclear">נקה רשימה</button>' : '') +
-      '<div class="toolnote" id="sugstat">' + esc(sugStat) + '</div>' +
-      '<div class="toolnote">אם בתשובה אין בלוק הצעות: <button class="lb" id="sugfmt">העתק בקשה לפורמט</button> <span class="chgstat" id="sugfmtmsg"></span></div>';
-    var note = !sup.review && sugList.length ? '<div class="toolnote">בגרסה הזו של Word אי אפשר לאשר מהחלונית: אשר או דחה בלשונית "סקירה" של Word.</div>' : '';
-    return '<div class="promptbox">' + top + setup + note + items +
-      (sugList.length ? '<div class="toolnote">ההצעות מסומנות במסמך כמעקב שינויים. אפשר לאשר או לדחות גם בלשונית "סקירה" של Word, והרשימה תתעדכן. דראפט חדש לא נשמר כל עוד יש הצעות פתוחות.</div>' : '') + '</div>';
+    if (sugSetupOpen || !sugList.length) {
+      return '<div class="promptbox">' +
+        (sugList.length ? '<div class="beattop"><button class="lb" id="sugback">◂ חזרה להצעות</button></div>' : '') +
+        '<div class="toolh">תשובת Claude</div>' +
+        '<textarea id="sugreply" rows="6" placeholder="העתק מ-Claude את כל התשובה, עם הבלוק &quot;הצעות לתסריט&quot; שבסוף, והדבק כאן">' + esc(sugReply) + '</textarea>' +
+        '<button class="lb on" id="sugapply">הצג הצעות</button>' +
+        '<div class="toolnote" id="sugstat">' + esc(sugStat) + '</div>' +
+        '<div class="toolnote">אם בתשובה אין בלוק הצעות: <button class="lb" id="sugfmt">העתק בקשה לפורמט</button> <span class="chgstat" id="sugfmtmsg"></span></div></div>';
+    }
+    var open = sugOpen();
+    var top = function (label) {
+      return '<div class="cardtop"><button class="lb" id="suglist">' + (sugListMode ? '▣ כרטיס' : '☰ רשימה') + '</button>' +
+        '<span class="cardpos">' + label + '</span>' +
+        '<span class="cardnav"><button class="lb" id="sugprev" title="הקודמת">→</button><button class="lb" id="sugnext" title="הבאה">←</button></span></div>';
+    };
+    var foot = '<div class="cardfoot"><button class="linkbtn" id="sugnew">הדבק הצעות חדשות</button> · <button class="linkbtn" id="sugclear">נקה הכל</button></div>';
+    if (sugListMode) {
+      return '<div class="card">' + top(open.length + " פתוחות מתוך " + sugList.length) + sugList.map(function (it, k) {
+        return '<button class="sugrow s-' + it.state + (k === sugIdx ? ' sel' : '') + '" data-k="' + k + '"><b>הצעה ' + it.n + (it.sn ? ' · סצנה ' + it.sn : '') + '</b>' +
+          '<span class="sugst">' + (SUG_STATE[it.state] || "") + '</span>' + (it.why ? '<span class="sugwhy">' + esc(it.why) + '</span>' : '') + '</button>';
+      }).join("") + foot + '</div>';
+    }
+    if (sugDone) {
+      var di = sugList[sugDone.k];
+      return '<div class="card">' + top("✓ הוכנס") + sugWhere(di) +
+        '<div class="sugbox donebox">השינוי מסומן בירוק במסמך. בדוק אותו: אם הוא טוב, "טופל". אם לא, "צריך תיקון" מחזיר את הטקסט למה שהיה ופותח הוראה ל-Claude.</div>' +
+        (sugMsg ? '<div class="toolnote cardmsg">' + esc(sugMsg) + '</div>' : '') +
+        '<div class="cardact" style="grid-template-columns:1fr 1fr"><button class="bigbtn on" id="sugdoneok">✓ טופל</button><button class="bigbtn" id="sugdonefix">צריך תיקון</button></div></div>';
+    }
+    if (sugRound || !open.length) {
+      return '<div class="card">' + top("סיימת סיבוב") + '<div class="cardbar"><span style="width:100%"></span></div>' +
+        '<div class="sugbox empty2">' + (open.length ? 'נשארו ' + open.length + ' הצעות פתוחות (דילגת עליהן).' : 'עברת על כל ההצעות.') + '</div>' +
+        (open.length ? '<button class="bigbtn on" id="sugrestart">התחל שוב מהראשונה שפתוחה</button>' : '') + foot + '</div>';
+    }
+    if (open.indexOf(sugIdx) < 0) sugIdx = open[0];
+    var it = sugList[sugIdx], pos = open.indexOf(sugIdx);
+    var html = '<div class="card">' + top("הצעה " + (pos + 1) + " מתוך " + open.length) +
+      '<div class="cardbar"><span style="width:' + Math.round(100 * pos / open.length) + '%"></span></div>' +
+      sugWhere(it) +
+      (it.why ? '<div class="cardwhat">' + esc(it.why) + '</div>' : '') +
+      '<div class="sugbox"><div class="sughead">ההצעה של Claude</div>' + sugOpsHtml(it) + '</div>' +
+      (it.err ? '<div class="sugerr">' + esc(it.err) + '</div>' : '');
+    if (sugFix && sugFix.k === sugIdx) {
+      html += '<div class="instrbox"><div class="sughead">הוראה ל-Claude</div>' +
+        '<textarea id="sugfixtext" rows="3" placeholder="למשל: שהיא לא תגיד את זה במילים, רק תניח את הסל.">' + esc(sugFix.text) + '</textarea>' +
+        '<div class="chgrow"><button class="lb on" id="sugfixcopy">העתק בקשה ל-Claude</button><span class="chgstat" id="sugfixmsg"></span></div>' +
+        '<div class="sughead">התשובה של Claude</div>' +
+        '<textarea id="sugfixreply" rows="3" placeholder="הדבק כאן את התשובה (עם הבלוק הצעות לתסריט)">' + esc(sugFix.reply) + '</textarea>' +
+        '<div class="chgrow"><button class="lb on" id="sugfixapply">החלף את ההצעה</button><button class="linkbtn" id="sugfixcancel">בטל</button></div></div>';
+    }
+    if (sugMsg) html += '<div class="toolnote cardmsg">' + esc(sugMsg) + '</div>';
+    var canIns = it.state === "new" && !(sugLoc && sugLoc.k === sugIdx && !sugLoc.found);
+    html += '<div class="cardact"><button class="bigbtn on" id="sugins"' + (canIns ? '' : ' disabled') + '>הכנס</button>' +
+      '<button class="bigbtn" id="sugskip">דלג</button><button class="bigbtn" id="sugkeep">✓ טופל</button></div>' +
+      (sugFix && sugFix.k === sugIdx ? '' : '<button class="bigbtn instrbtn" id="sugfixopen">✎ הוראה ל-Claude</button>') +
+      foot + '</div>';
+    return html;
+  }
+  // show card k: mark its passage in the script and read which line it is
+  function sugShow(k) {
+    sugIdx = k; sugMsg = ""; sugDone = null; sugRound = false;
+    if (sugFix && sugFix.k !== k) sugFix = null;
+    sugLoc = null; sugLocK = k; renderList();
+    var it = sugList[k];
+    if (!it || !W.sugLocate) return;
+    W.sugLocate({ sn: it.sn, ops: it.ops }).then(function (r) {
+      if (sugIdx !== k) return;
+      sugLoc = { k: k, found: !!(r && r.found), text: r && r.text, style: r && r.style };
+      if (view === "sugs") renderList();
+    }).catch(function (er) { sugMsg = (er && er.message) || String(er); renderList(); });
+  }
+  function sugAuto() {
+    if (!sugSetupOpen && !sugListMode && !sugDone && !sugRound && sugList && sugList.length && sugLocK !== sugIdx) {
+      var open = sugOpen();
+      if (!open.length) return;
+      sugLocK = sugIdx;
+      setTimeout(function () { sugShow(open.indexOf(sugIdx) >= 0 ? sugIdx : open[0]); }, 0);
+    }
+  }
+  function sugStep(dir) {
+    var open = sugOpen();
+    if (!open.length) { sugRound = true; W.clearCardMarks().catch(function () {}); renderList(); return; }
+    var ix = open.indexOf(sugIdx);
+    if (dir > 0) {
+      var nx = open.filter(function (k) { return k > sugIdx; })[0];
+      if (nx === undefined) { sugRound = true; sugLoc = null; W.clearCardMarks().catch(function () {}); renderList(); return; }
+      sugShow(nx);
+    } else sugShow(ix <= 0 ? open[open.length - 1] : open[ix - 1]);
   }
   function sugApply() {
-    if (sugBusy) return;
     var reply = $("sugreply") ? $("sugreply").value : sugReply;
     sugReply = reply;
     var parsed = parseSugBlock(reply);
     if (!parsed) { sugStat = "לא מצאתי בתשובה את הבלוק \"הצעות לתסריט\". בקש מ-Claude לכתוב את ההצעות בפורמט (הכפתור למטה מעתיק את הבקשה)."; renderList(); return; }
     if (!parsed.length) { sugStat = "הבלוק \"הצעות לתסריט\" ריק."; renderList(); return; }
-    var chk = W.listChangeMarks ? W.listChangeMarks() : Promise.resolve(null);
-    sugBusy = true;
-    chk.then(function (m) {
-      if (m && m.length) { sugBusy = false; sugStat = "מוצגים סימוני שינויים מול דראפט. קודם לחץ \"הסתר\" בלשונית השוואות ← דראפטים."; renderList(); return; }
-      sugStat = "מכניס " + parsed.length + " הצעות…"; renderList();
-      var stamp = String(Date.now()).slice(-6);
-      var good = parsed.filter(function (it) { return it.state === "new"; });
-      good.forEach(function (it, i) { it.id = stamp + "x" + i; });
-      return W.sugMark(good.map(function (it) { return { id: it.id, sn: it.sn, ops: it.ops }; })).then(function (res) {
-        good.forEach(function (it, i) {
-          var r = res[i] || { ok: false, err: "לא הוכנס" };
-          if (r.ok) { it.state = "open"; it.bms = r.bms; } else { it.state = "miss"; it.err = r.err; }
-        });
-        // earlier suggestions that are still open stay on the list
-        sugList = (sugList || []).filter(function (x) { return x.state === "open"; }).concat(parsed);
-        sugSave();
-        var ins = good.filter(function (it) { return it.state === "open"; }).length;
-        sugStat = ins + " מתוך " + parsed.length + " הצעות נכנסו למסמך כמעקב שינויים." + (ins < parsed.length ? " את השאר אפשר לבקש מ-Claude לתקן (הציטוט לא נמצא)." : "");
-        sugReply = ""; sugSetupOpen = false; sugBusy = false;
-        renderList();
-      });
-    }).catch(function (er) { sugBusy = false; sugStat = "לא הוכנס: " + (er && er.message ? er.message : er); renderList(); });
+    sugList = parsed; sugSave();
+    sugReply = ""; sugStat = ""; sugSetupOpen = false; sugListMode = false;
+    sugShow(sugOpen()[0] || 0);
   }
-  function sugResolve(list, accept) {
-    var bms = [];
-    list.forEach(function (it) { bms = bms.concat(it.bms || []); });
-    if (!bms.length) return;
-    W.sugResolve(bms, accept).then(function () {
-      list.forEach(function (it) { it.state = accept ? "ok" : "no"; it.bms = []; });
-      sugSave(); renderList();
-    }).catch(function (er) { sugStat = (er && er.message) || String(er); sugSetupOpen = true; renderList(); });
+  function sugFixPrompt(it, text) {
+    var sh = it.sn && scenes[it.sn - 1] ? scenes[it.sn - 1].h : "";
+    var cur = it.ops.map(function (o) {
+      if (o.op === "replace") return "במקום: " + o.old + "\nיבוא: " + o.neu;
+      if (o.op === "delete") return "מחק: " + o.old;
+      if (o.op === "delpara") return "מחק פסקה: " + o.old;
+      return (o.op === "scene" ? "החלף סצנה:" : "אחרי: " + o.after) + "\n" + o.lines.map(function (l) { return "[" + l.style + "] " + l.text; }).join("\n");
+    }).join("\n");
+    return "תקן את ההצעה הזו לתסריט, בסצנה " + it.sn + (sh ? " (" + sh + ")" : "") + ". קרא במסמך רק את הסצנה הזו ואל תשנה את המסמך.\nההצעה הנוכחית:\n" + cur +
+      "\nההוראה שלי: " + text + "\nענה בקצרה, ובסוף כתוב בלוק קוד עם \"הצעות לתסריט:\" ובו הצעה אחת בלבד (הצעה 1), באותו פורמט.";
   }
-  // the user may accept or reject in Word itself: re-check what is still under the bookmarks
-  function sugCheck() {
-    if (!sugList || !W.sugStatus || Date.now() - sugLastCheck < 4000) return;
-    var open = sugList.filter(function (x) { return x.state === "open"; });
-    var bms = []; open.forEach(function (it) { bms = bms.concat(it.bms || []); });
-    if (!bms.length) return;
-    sugLastCheck = Date.now();
-    W.sugStatus(bms).then(function (m) {
-      if (!m) return;
-      var changed = false;
-      open.forEach(function (it) {
-        var left = (it.bms || []).some(function (nm) { return m[nm] > 0; });
-        if (!left) { it.state = "word"; changed = true; }
-      });
-      if (changed) { sugSave(); if (view === "sugs") renderList(); }
-    }).catch(function () {});
+  function sugCopy(text, msgId) {
+    var b = $(msgId), done = function () { if (b) b.textContent = "הועתק. הדבק ב-Claude (Cmd+V)"; };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); }); return; } } catch (er) {}
+    fallbackCopy(text); done();
   }
   function sugClick(e) {
     if (e.target.closest("#sugapply")) { sugApply(); return; }
     if (e.target.closest("#sugnew")) { sugSetupOpen = true; renderList(); return; }
-    if (e.target.closest("#sugclear")) { sugList = sugList.filter(function (x) { return x.state === "open"; }); sugSave(); sugStat = sugList.length ? "ההצעות הפתוחות נשארו ברשימה." : ""; renderList(); return; }
-    if (e.target.closest("#sugfmt")) {
-      var b = $("sugfmtmsg"), done = function () { if (b) b.textContent = "הועתק. הדבק ב-Claude (Cmd+V)"; };
-      try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(SUG_FMT).then(done, function () { fallbackCopy(SUG_FMT); done(); }); return; } } catch (er) {}
-      fallbackCopy(SUG_FMT); done(); return;
+    if (e.target.closest("#sugback")) { sugSetupOpen = false; renderList(); return; }
+    if (e.target.closest("#sugfmt")) { sugCopy(SUG_FMT, "sugfmtmsg"); return; }
+    if (e.target.closest("#sugclear")) {
+      W.clearCardMarks().catch(function () {});
+      sugList = []; sugSave(); sugDone = null; sugFix = null; sugLoc = null; sugSetupOpen = true; renderList(); return;
     }
-    if (e.target.closest("#sugallyes") || e.target.closest("#sugallno")) {
-      sugResolve(sugList.filter(function (x) { return x.state === "open"; }), !!e.target.closest("#sugallyes")); return;
+    if (e.target.closest("#suglist")) { sugListMode = !sugListMode; renderList(); return; }
+    var row = e.target.closest(".sugrow");
+    if (row) { sugListMode = false; var rk = +row.dataset.k, rit = sugList[rk]; if (rit && (rit.state === "done" || rit.state === "kept")) rit.state = "new"; sugShow(rk); return; }
+    if (e.target.closest("#sugprev")) { sugStep(-1); return; }
+    if (e.target.closest("#sugnext") || e.target.closest("#sugskip")) { sugStep(1); return; }
+    if (e.target.closest("#sugrestart")) { sugRound = false; sugShow(sugOpen()[0]); return; }
+    var it = sugList[sugIdx];
+    if (e.target.closest("#sugkeep")) { it.state = "kept"; sugSave(); W.clearCardMarks().catch(function () {}); sugStep(1); return; }
+    if (e.target.closest("#sugins")) {
+      var chk = W.listChangeMarks ? W.listChangeMarks() : Promise.resolve(null);
+      chk.then(function (m) {
+        if (m && m.length) { sugMsg = "מוצגים סימוני שינויים מול דראפט. קודם לחץ \"הסתר\" ב-השוואות ← דראפטים."; renderList(); return; }
+        sugMsg = "מכניס…"; renderList();
+        return W.clearCardMarks().then(function () { return W.sugInsert({ sn: it.sn, ops: it.ops }); }).then(function (undo) {
+          sugDone = { k: sugIdx, undo: undo }; sugMsg = ""; renderList();
+        });
+      }).catch(function (er) { sugMsg = "לא הוכנס: " + (er && er.message ? er.message : er); renderList(); });
+      return;
     }
-    var y = e.target.closest(".sugyes"), n = e.target.closest(".sugno"), g = e.target.closest(".suggo") || (!y && !n && e.target.closest(".sugcard"));
-    var it = (y || n || g) ? sugList[+(y || n || g).dataset.k] : null;
-    if (!it) return;
-    if (y || n) { sugResolve([it], !!y); return; }
-    if (it.bms && it.bms[0]) W.gotoMark(it.bms[0]).catch(showErr);
+    if (e.target.closest("#sugdoneok")) {
+      var dk = sugDone.k; sugList[dk].state = "done"; sugSave(); sugDone = null;
+      W.clearCardMarks().catch(function () {}).then(function () { sugStep(1); });
+      return;
+    }
+    if (e.target.closest("#sugdonefix")) {
+      var d = sugDone;
+      W.undoSuggestion(d.undo).then(function () {
+        sugDone = null; sugFix = { k: d.k, text: "", reply: "" }; sugShow(d.k);
+      }).catch(function (er) { sugMsg = (er && er.message) || String(er); renderList(); });
+      return;
+    }
+    if (e.target.closest("#sugfixopen")) { sugFix = { k: sugIdx, text: "", reply: "" }; renderList(); return; }
+    if (e.target.closest("#sugfixcancel")) { sugFix = null; renderList(); return; }
+    if (e.target.closest("#sugfixcopy")) {
+      var tx = ($("sugfixtext") && $("sugfixtext").value || "").trim();
+      if (!tx) { $("sugfixmsg").textContent = "כתוב קודם מה לשנות"; return; }
+      sugFix.text = tx; sugCopy(sugFixPrompt(it, tx), "sugfixmsg"); return;
+    }
+    if (e.target.closest("#sugfixapply")) {
+      var np = parseSugBlock($("sugfixreply") ? $("sugfixreply").value : "");
+      if (!np || !np[0]) { sugMsg = "לא מצאתי בתשובה בלוק \"הצעות לתסריט\" עם הצעה."; renderList(); return; }
+      var nw = np[0];
+      it.ops = nw.ops; it.why = nw.why || it.why; if (nw.sn) it.sn = nw.sn; it.state = nw.state; it.err = nw.err;
+      sugSave(); sugFix = null; sugShow(sugIdx);
+      return;
+    }
+    if (!sugListMode && e.target.closest(".cardwhere, .sugline")) sugShow(sugIdx);
   }
-  document.addEventListener("input", function (e) { if (e.target && e.target.id === "sugreply") sugReply = e.target.value; });
+  document.addEventListener("input", function (e) {
+    if (!e.target) return;
+    if (e.target.id === "sugreply") sugReply = e.target.value;
+    if (e.target.id === "sugfixtext" && sugFix) sugFix.text = e.target.value;
+    if (e.target.id === "sugfixreply" && sugFix) sugFix.reply = e.target.value;
+  });
   // the Claude icon on a scene: copies a request that keeps Claude inside that one scene
   document.addEventListener("click", function (e) {
     var ic = e.target.closest && e.target.closest(".scask");
@@ -1310,7 +1404,7 @@
     if (view === "tools") { list.className = "view-tools"; renderTools(list); return; }
     if (view === "acts") { list.className = "view-tools"; list.innerHTML = '<div class="toolgrp"><div class="toolh">סימון פעולות</div><div class="toolnote">Claude מזהה כל פעולה פיזית של הדמויות בסצנות שבחרת, וכל דמות מסומנת במרקר בצבע משלה.</div>' + actsBox() + '</div>'; return; }
     if (view === "beats") { list.className = "view-tools"; list.innerHTML = '<div class="toolgrp"><div class="toolh">ניתוח ביטים</div><div class="toolnote">Claude מחלק כל סצנה לביטים לפי התפניות בדינמיקה, צובע כל ביט, וכותב מה כל דמות באמת רוצה להגיד.</div>' + beatsBox() + '</div>'; return; }
-    if (view === "sugs") { list.className = "view-tools"; list.innerHTML = '<div class="toolgrp"><div class="toolh">הצעות מ-Claude</div><div class="toolnote">מה ש-Claude הציע בצ\'אט נכנס לתסריט כמעקב שינויים. כל הצעה מאשרים או דוחים כאן.</div>' + sugsBox() + '</div>'; sugCheck(); return; }
+    if (view === "sugs") { list.className = "view-tools"; list.innerHTML = '<div class="toolgrp"><div class="toolh">הצעות מ-Claude</div><div class="toolnote">מה ש-Claude הציע בצ\'אט, הצעה אחרי הצעה: רואים איפה היא בתסריט, ומחליטים אם להכניס.</div>' + sugsBox() + '</div>'; sugAuto(); return; }
     if (view === "chars") { list.className = "view-tools"; list.innerHTML = '<div class="toolgrp"><div class="toolh">ניתוח דמויות</div><div class="toolnote">לכל דמות: מה היא רוצה ומה חוסם אותה, לאורך כל הסרט ובכל סצנה.</div>' + charsBox() + '</div>'; return; }
     if (view === "notes") { view = "compare"; lsSet("view", view); renderList(); return; }
     if (view === "todo") { list.className = "view-notes"; renderTodo(list); return; }

@@ -475,3 +475,8 @@ body.noheader #styles, body.noheader .status, body.noheader #locbox { display: n
 .sugcard .sugl { color:#000; }
 .sugerr { font-size:11.5px; color:#a00; margin-top:3px; }
 .sugbtns { display:flex; gap:6px; margin-top:6px; }
+.sugline { background:#fffbe0; color:#000; border-radius:6px; padding:4px 6px; margin:3px 0 6px; font-size:12.5px; line-height:1.45; cursor:pointer; }
+.sugrow { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; text-align:right; background:#fff; color:#000; border:1px solid #e3e3e3; border-radius:8px; padding:6px 8px; margin-bottom:5px; font:inherit; cursor:pointer; }
+.sugrow.sel { border-color:#888; }
+.sugrow.s-done, .sugrow.s-kept { opacity:.55; }
+.cardwhere { cursor:pointer; }
