@@ -33,6 +33,16 @@
       .replace(/[–—]/g, "-").replace(/\s+/g, " ").trim();
   }
 
+  // ways a quoted passage may differ from the script: direction marks, Hebrew vs plain quote marks, double spaces
+  function keyVariants(k) {
+    var base = String(k || "").replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "").replace(/\u00a0/g, " ");
+    var v = [];
+    [k, base, base.replace(/״/g, '"').replace(/׳/g, "'"), base.replace(/"/g, "״").replace(/'/g, "׳"), base.replace(/\s+/g, " ").trim()]
+      .forEach(function (x) { x = String(x).slice(0, 250); if (x && v.indexOf(x) < 0) v.push(x); });
+    return v;
+  }
+  function firstHit(list) { for (var i = 0; i < list.length; i++) { if (list[i].items[0]) return { h: list[i].items[0], i: i }; } return null; }
+
   // the operations of one suggestion: search in anchorPara first, then the whole body; marks the new text green.
   // basePara = where paragraphs without "אחרי:" go. Returns the undo info for undoSuggestion.
   function applyOps(ctx, sug, anchorPara, basePara) {
@@ -40,9 +50,12 @@
       var key = o.op === "add" ? o.after : o.old;
       if (!key) return null;
       if (key.length > 250) throw new Error("קטע ארוך מדי: " + key.slice(0, 30) + "…");
-      var f = { para: anchorPara.search(key, { matchCase: true }), body: ctx.document.body.search(key, { matchCase: true }) };
-      f.para.load("items"); f.body.load("items");
-      if (o.op === "delete") { f.sp = ctx.document.body.search(key + " ", { matchCase: true }); f.sp.load("items"); }  // take the following space too
+      var ks = keyVariants(key), f = { ks: ks, para: [], body: [], sp: [] };
+      ks.forEach(function (x) {
+        var a = anchorPara.search(x, { matchCase: true }), b = ctx.document.body.search(x, { matchCase: true });
+        a.load("items"); b.load("items"); f.para.push(a); f.body.push(b);
+        if (o.op === "delete") { var c = ctx.document.body.search(x + " ", { matchCase: true }); c.load("items"); f.sp.push(c); }  // take the following space too
+      });
       return f;
     });
     return ctx.sync().then(function () {
@@ -50,10 +63,10 @@
       var hits = sug.ops.map(function (o, k) {
         var f = finds[k];
         if (!f) return null;
-        var h = (f.sp && f.sp.items[0]) || f.para.items[0] || f.body.items[0];
-        if (!h) throw new Error("לא נמצא בתסריט: \"" + (o.op === "add" ? o.after : o.old).slice(0, 40) + "\"");
-        used[k] = (f.sp && f.sp.items[0]) ? o.old + " " : o.old;
-        return h;
+        var sp = firstHit(f.sp), m = sp || firstHit(f.para) || firstHit(f.body);
+        if (!m) throw new Error("לא נמצא בתסריט: \"" + (o.op === "add" ? o.after : o.old).slice(0, 40) + "\"");
+        used[k] = sp ? f.ks[m.i] + " " : f.ks[m.i];
+        return m.h;
       });
       // paragraphs about to be deleted: remember text, style and a neighbour to put them back
       var dp = sug.ops.map(function (o, k) {
@@ -814,12 +827,14 @@
             hp.select("Select");
             return ctx.sync().then(function () { return { found: true, text: hp.text, style: hp.style }; });
           }
-          var key = String(o.op === "add" ? o.after : o.old).slice(0, 250);
-          var a = inSc ? sr.range(k).search(key, { matchCase: true }) : null, b = body.search(key, { matchCase: true });
-          if (a) a.load("items"); b.load("items");
+          var ks = keyVariants(o.op === "add" ? o.after : o.old), sq = [], bq = [];
+          ks.forEach(function (x) {
+            if (inSc) { var a = sr.range(k).search(x, { matchCase: true }); a.load("items"); sq.push(a); }
+            var b = body.search(x, { matchCase: true }); b.load("items"); bq.push(b);
+          });
           return ctx.sync().then(function () {
-            var h = (a && a.items[0]) || b.items[0];
-            if (!h) return { found: false };
+            var m = firstHit(sq) || firstHit(bq), h = m && m.h;
+            if (!h) return { found: false, key: ks[1] || ks[0] };
             var p = h.paragraphs.getFirst();
             p.load("text,style");
             h.font.load("highlightColor");

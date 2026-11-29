@@ -541,7 +541,9 @@
   function unq(t) { return String(t || "").trim().replace(/^["“”«'`]+/, "").replace(/["“”»'`]+$/, "").trim(); }
   // the block may come with markdown around it: code fences, bold, bullets, numbering
   function parseSugBlock(text) {
-    var t = String(text || "").replace(/\r/g, "\n").replace(/```[a-zA-Z]*/g, "\n").replace(/\*\*/g, "");
+    // copying from the chat brings invisible direction marks and no-break spaces: they would make the quote unfindable
+    var t = String(text || "").replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "").replace(/\u00a0/g, " ")
+      .replace(/\r/g, "\n").replace(/```[a-zA-Z]*/g, "\n").replace(/\*\*/g, "");
     var at = t.search(/הצעות\s+לתסריט/);
     if (at < 0) return null;
     var lines = t.slice(at).split("\n").slice(1).map(function (l) { return l.replace(/^\s*(?:[-*•>]\s+|\d+[.)]\s+)/, "").trim(); }).filter(Boolean);
@@ -589,7 +591,7 @@
     var h = '<div class="cardwhere">' + (it.sn ? 'סצנה ' + it.sn + (sh ? ' · ' + esc(sh) : '') : 'סצנה לא ידועה') + '</div>';
     if (sugLoc && sugLoc.k === sugIdx) {
       if (sugLoc.found) h += '<div class="sugline"><span class="sugt">' + esc(sugLoc.style || "") + '</span>' + esc(String(sugLoc.text || "").trim().slice(0, 220)) + '</div>';
-      else h += '<div class="sugerr">הקטע שההצעה מצטטת לא נמצא בתסריט. אפשר לבקש מ-Claude לתקן (הוראה ל-Claude).</div>';
+      else h += '<div class="sugerr">הקטע שההצעה מצטטת לא נמצא בתסריט' + (sugLoc.key ? ': "' + esc(String(sugLoc.key).slice(0, 80)) + '"' : '') + '. אפשר לבקש מ-Claude לתקן (הוראה ל-Claude).</div>';
     }
     return h;
   }
@@ -664,7 +666,7 @@
     if (!it || !W.sugLocate) return;
     W.sugLocate({ sn: it.sn, ops: it.ops }).then(function (r) {
       if (sugIdx !== k) return;
-      sugLoc = { k: k, found: !!(r && r.found), text: r && r.text, style: r && r.style };
+      sugLoc = { k: k, found: !!(r && r.found), text: r && r.text, style: r && r.style, key: r && r.key };
       if (view === "sugs") renderList();
     }).catch(function (er) { sugMsg = (er && er.message) || String(er); renderList(); });
   }
