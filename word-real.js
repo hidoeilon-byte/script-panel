@@ -963,6 +963,26 @@
       });
     },
 
+    // how much changed since the last draft, as the macro last wrote it (custom XML part urn:scripttool:pct)
+    readPct: function () {
+      return new Promise(function (res) {
+        try {
+          Office.context.document.customXmlParts.getByNamespaceAsync("urn:scripttool:pct", function (r) {
+            if (r.status !== "succeeded" || !r.value || !r.value.length) return res(null);
+            r.value[r.value.length - 1].getXmlAsync(function (x) {
+              if (x.status !== "succeeded") return res(null);
+              var el = new DOMParser().parseFromString(x.value, "text/xml").documentElement, o = {};
+              ["last", "txt", "dlg", "total", "pp", "bs", "cs", "lim", "err"].forEach(function (k) { var v = el.getAttribute(k); o[k] = v === null ? null : +v; });
+              o.stamp = el.getAttribute("stamp");
+              res(o);
+            });
+          });
+        } catch (e) { res(null); }
+      });
+    },
+    getSetting: function (k) { try { return Office.context.document.settings.get(k); } catch (e) { return null; } },
+    setSetting: function (k, v) { try { var st = Office.context.document.settings; st.set(k, v); st.saveAsync(); } catch (e) {} },
+
     loadSugs: function () {
       try { return Office.context.document.settings.get("scenePanel.sugs") || null; } catch (e) { return null; }
     },

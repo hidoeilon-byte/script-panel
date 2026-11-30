@@ -188,6 +188,84 @@
     if (e.target.closest(".moremenu") || e.target.closest("#more")) return;
     moreOpen = false; renderBar();
   }, true);
+  // ---------- how much changed since the last draft: 75% the script (the macro compares it), 25% the panel (compared here)
+  var dp = null, dpOpen = false, dpBusy = false, dpAsked = 0;
+  function panelItems() {
+    var out = [];
+    scenes.forEach(function (sc) {
+      var k = String(sc.h || "").slice(0, 24);
+      if (sc.s) out.push("ש:" + sc.s);
+      if (sc.q) out.push("ת:" + sc.q);
+      (sc.p || []).forEach(function (pl) { out.push("ק:" + k + ":" + pl); });
+      if (sc.m) out.push("צ:" + k + ":" + sc.m);
+    });
+    (todos || W.loadTodo() || []).forEach(function (t) { out.push("ט:" + t.text + (t.done ? "✓" : "")); });
+    (fbItems || W.loadFeedback() || []).forEach(function (f) { out.push("מ:" + f.text + (f.done ? "✓" : "")); });
+    var nl = W.listNotes ? W.listNotes().catch(function () { return []; }) : Promise.resolve([]);
+    return nl.then(function (ns) {
+      (ns || []).forEach(function (n) { out.push("ה:" + n.text + (n.resolved ? "✓" : "") + "|" + ((n.replies || []).length)); });
+      return out;
+    });
+  }
+  // changed characters (added + removed items) against the size of the panel at the last draft
+  function diffPct(a, b) {
+    var cnt = {}, ch = 0, base = 0;
+    a.forEach(function (x) { cnt[x] = (cnt[x] || 0) + 1; base += x.length; });
+    b.forEach(function (x) { if (cnt[x]) cnt[x]--; else ch += x.length; });
+    Object.keys(cnt).forEach(function (x) { ch += cnt[x] * x.length; });
+    return Math.min(100, 100 * ch / Math.max(base, 300));
+  }
+  function dpOver(r) { return !!(r && r.last > 0 && r.err === null && (r.total >= (r.lim || 20) || r.bs !== r.cs)); }
+  function dpCycle() {
+    if (dpBusy || !W.readPct) return;
+    dpBusy = true;
+    W.readPct().then(function (r0) {
+      return panelItems().then(function (cur) {
+        var snap = W.getSetting("scenePanel.draftSnap"), last = r0 && r0.last ? r0.last : (snap ? snap.n : 0);
+        // a new draft was saved: what the panel holds now is the new starting point
+        if (last && (!snap || snap.n !== last)) { snap = { n: last, items: cur }; W.setSetting("scenePanel.draftSnap", snap); }
+        var pp = snap ? diffPct(snap.items, cur) : 0;
+        dpAsked = Date.now();
+        return W.sendRequest("pct", String(Math.round(pp * 10) / 10)).then(function () {
+          return new Promise(function (res) { setTimeout(res, 3500); });
+        }).then(function () { return W.readPct(); }).then(function (r) {
+          if (r) dp = r; else if (r0) dp = r0; else dp = { none: true };
+          if (dpOver(dp) && lsGet("dpWarn", "") !== String(dp.last)) { lsSet("dpWarn", String(dp.last)); dpOpen = true; }
+          renderBar();
+        });
+      });
+    }).catch(function () {}).then(function () { dpBusy = false; });
+  }
+  function dpChip() {
+    var over = dpOver(dp), txt = !dp ? "…" : dp.none || dp.err || !dp.last ? "—" : Math.round(dp.total) + "%";
+    return '<button class="icon dpct' + (over ? ' over' : '') + '" id="dpct" title="כמה השתנה מאז הדראפט האחרון">Δ ' + txt + '</button>';
+  }
+  function dpBox() {
+    var h = '<div class="moremenu dpbox">';
+    if (!dp || dp.none) h += '<div class="dph">שינוי מהדראפט</div><div class="dpn">' + (dp ? 'המאקרו לא ענה. אם הוא לא עודכן עדיין, זה יעבוד אחרי העדכון.' : 'בודק…') + '</div>';
+    else if (!dp.last) h += '<div class="dph">עוד אין דראפט</div><div class="dpn">הדראפט הראשון נשמר בסגירה הראשונה של קובץ העבודה.</div>';
+    else if (dp.err) h += '<div class="dph">שינוי מדראפט ' + dp.last + '</div><div class="dpn">לא הצלחתי לפתוח את הדראפט להשוואה.</div>';
+    else {
+      var lim = dp.lim || 20, over = dpOver(dp);
+      h += '<div class="dph">שינוי מדראפט ' + dp.last + '</div>' +
+        '<div class="dpbig' + (over ? ' over' : '') + '">' + Math.round(dp.total) + '%<small> מתוך ' + lim + '%</small></div>' +
+        '<div class="cardbar"><span style="width:' + Math.min(100, 100 * dp.total / lim) + '%"></span></div>' +
+        '<div class="dpn">טקסט התסריט: ' + Math.round(Math.min(100, dp.txt)) + '% (75% מהחישוב)</div>' +
+        '<div class="dpn">החלונית (כותרות, הערות, משוב): ' + Math.round(dp.pp) + '% (25% מהחישוב)</div>' +
+        '<div class="dpn">סצנות: ' + dp.bs + (dp.bs !== dp.cs ? ' ← ' + dp.cs : '') + '</div>' +
+        (over ? '<div class="dpwarn">' + (dp.bs !== dp.cs ? 'נוספה או נמחקה סצנה.' : 'הגעת ל-' + lim + '% שינוי.') + ' כדאי לשמור דראפט חדש.</div>' +
+          '<button class="lb on" id="dpsave">שמור דראפט ' + (dp.last + 1) + ' עכשיו</button>' : '');
+    }
+    return h + '<div class="dpfoot"><button class="linkbtn" id="dprefresh">רענן</button></div></div>';
+  }
+  document.addEventListener("click", function (e) {
+    if (!dpOpen || !e.target.closest) return;
+    if (e.target.closest(".dpbox") || e.target.closest("#dpct")) return;
+    dpOpen = false; renderBar();
+  }, true);
+  setTimeout(dpCycle, 4000);
+  setInterval(dpCycle, 180000);
+
   function renderBar() {
     var cur = groupOf(view), gb = GROUPS.filter(function (x) { return x.g === cur; })[0];
     $("bar").innerHTML =
@@ -203,6 +281,7 @@
       '<span class="sp"></span>' +
       (view === "heads" ? '<label><input type="checkbox" id="showsyn"' + (showSyn ? " checked" : "") + '> תקצירים</label>' :
         view === "struct" ? '<button class="icon" id="fold" title="כווץ או פתח את כל הסיקוונסים">' + (allCollapsed() ? "⊞" : "⊟") + '</button>' : "") +
+      dpChip() + (dpOpen ? dpBox() : '') +
       '<button class="icon selask" id="selask" title="שאל את Claude רק על הטקסט המסומן" aria-label="שאל על המסומן">✳</button>' +
       '<button class="icon" id="more" title="עוד פעולות" aria-label="עוד פעולות">⋯</button>' +
       (moreOpen ? '<div class="moremenu">' + MORE_ITEMS.map(function (it) {
@@ -1564,7 +1643,15 @@
     $("bar").addEventListener("click", function (e) {
       var sa = e.target.closest("#selask");
       if (sa) { askSelection(sa); return; }
-      if (e.target.closest("#more")) { moreOpen = !moreOpen; renderBar(); return; }
+      if (e.target.closest("#more")) { moreOpen = !moreOpen; dpOpen = false; renderBar(); return; }
+      if (e.target.closest("#dpct")) { dpOpen = !dpOpen; moreOpen = false; renderBar(); if (dpOpen && Date.now() - dpAsked > 20000) dpCycle(); return; }
+      if (e.target.closest("#dprefresh")) { dp = null; renderBar(); dpCycle(); return; }
+      if (e.target.closest("#dpsave")) {
+        e.target.closest("#dpsave").textContent = "שומר…";
+        W.sendRequest("force", "").catch(showErr);
+        setTimeout(function () { dpOpen = false; dp = null; renderBar(); dpCycle(); }, 6000);
+        return;
+      }
       var mi = e.target.closest(".moreitem");
       if (mi) {
         var mc = mi.dataset.cmd;
