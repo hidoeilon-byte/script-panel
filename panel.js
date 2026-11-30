@@ -732,7 +732,7 @@
     if (sugRound || !open.length) {
       return '<div class="card">' + top("סיימת סיבוב") + '<div class="cardbar"><span style="width:100%"></span></div>' +
         '<div class="sugbox empty2">' + (open.length ? 'נשארו ' + open.length + ' הצעות פתוחות (דילגת עליהן).' : 'עברת על כל ההצעות.') + '</div>' +
-        (open.length ? '<button class="bigbtn on" id="sugrestart">התחל שוב מהראשונה שפתוחה</button>' : '') + foot + '</div>';
+        (open.length ? '<button class="bigbtn on" id="sugrestart">התחל שוב מהראשונה שפתוחה</button>' : '<button class="bigbtn on" id="sugnew">✂ מה אפשר להוריד? / הצעות חדשות</button>') + foot + '</div>';
     }
     if (open.indexOf(sugIdx) < 0) sugIdx = open[0];
     var it = sugList[sugIdx], pos = open.indexOf(sugIdx);
