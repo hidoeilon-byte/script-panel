@@ -107,12 +107,18 @@
       });
       // paragraphs about to be deleted: remember text, style and a neighbour to put them back
       var dp = sug.ops.map(function (o, k) {
-        if (o.op !== "delpara") return null;
+        if (o.op !== "delpara" && o.op !== "delline") return null;
         var p = hits[k].paragraphs.getFirst();
         p.load("text,style");
-        var prev = p.getPreviousOrNullObject(); prev.load("isNullObject");
-        var next = p.getNextOrNullObject(); next.load("isNullObject");
-        return { p: p, prev: prev, next: next };
+        var prev = p.getPreviousOrNullObject(); prev.load("isNullObject,text,style");
+        var next = p.getNextOrNullObject(); next.load("isNullObject,style");
+        var r = { p: p, prev: prev, next: next };
+        // a whole dialogue line: also the speaker name and the parenthetical above it
+        if (o.op === "delline") {
+          r.prev2 = prev.getPreviousOrNullObject(); r.prev2.load("isNullObject,text,style");
+          r.prev3 = r.prev2.getPreviousOrNullObject(); r.prev3.load("isNullObject");
+        }
+        return r;
       });
       return ctx.sync().then(function () {
         var stamp = String(Date.now()).slice(-7);
@@ -130,6 +136,15 @@
             var nm = null;
             try { nm = bm(z, "U"); } catch (e) {}
             undo.push({ op: "delete", bm: nm, text: used[k] });
+          } else if (o.op === "delline") {
+            var dl = dp[k], del = [dl.p], chain = [dl.prev, dl.prev2, dl.prev3], ci = 0;
+            var goesOn = !dl.next.isNullObject && (dl.next.style === "דיאלוג" || dl.next.style === "הערת בימוי");
+            if (!chain[ci].isNullObject && chain[ci].style === "הערת בימוי") { del.unshift(chain[ci]); ci++; }
+            if (!goesOn && !chain[ci].isNullObject && chain[ci].style === "דמות") { del.unshift(chain[ci]); ci++; }
+            var nb2 = chain[ci], wh2 = "after";
+            if (!nb2 || nb2.isNullObject) { nb2 = dl.next; wh2 = "before"; }
+            undo.push({ op: "delparas", bm: bm(nb2.getRange("Content"), "U"), where: wh2, paras: del.map(function (x) { return { text: x.text, style: x.style }; }) });
+            del.forEach(function (x) { x.delete(); });
           } else if (o.op === "delpara") {
             var d = dp[k], where = !d.prev.isNullObject ? "after" : "before";
             var nb = where === "after" ? d.prev : d.next;
@@ -659,6 +674,14 @@
               if ((r = ok(u.bm))) {
                 var np = r.paragraphs.getFirst().insertParagraph(u.text, u.where === "after" ? "After" : "Before");
                 np.style = u.style;
+              }
+            } else if (u.op === "delparas") {
+              if ((r = ok(u.bm))) {
+                var nbp = r.paragraphs.getFirst(), b3 = null;
+                u.paras.forEach(function (pp, ix) {
+                  b3 = ix === 0 ? nbp.insertParagraph(pp.text, u.where === "after" ? "After" : "Before") : b3.insertParagraph(pp.text, "After");
+                  b3.style = pp.style;
+                });
               }
             } else if (u.op === "scene") {
               (u.bms || []).forEach(function (nm) { if ((r = ok(nm))) r.paragraphs.getFirst().delete(); });

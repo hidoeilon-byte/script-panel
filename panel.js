@@ -462,6 +462,7 @@
     var bt = $("beatstext"); if (bt) bt.value = buildBeatsPrompt();
     var at = $("actstext"); if (at) at.value = buildActsPrompt();
     var bc = $("beatscount"); if (bc) bc.textContent = beatsCount();
+    var ct = $("cuttext"); if (ct) ct.value = buildCutPrompt();
   }
   function beatsBox() {
     if (beatsList === null) beatsList = (W.loadBeats && W.loadBeats()) || [];
@@ -616,7 +617,7 @@
   var sugDone = null;       // {k, undo}: just inserted, waiting for "טופל" or "צריך תיקון"
   var sugFix = null;        // {k, text, reply}: instruction to Claude for this card
   var sugRound = false, sugMsg = "", sugLocK = -1;
-  var SUG_FMT = "כשאתה מציע שינויים בתסריט, אל תשנה את המסמך. בסוף התשובה הוסף בלוק קוד (```) שמתחיל בשורה \"הצעות לתסריט:\". לכל הצעה: שורה \"הצעה N | סצנה M | למה: הסבר קצר\" (M = מספר הסצנה לפי סדר הכותרות), ואחריה הפעולות: \"במקום: \" עם קטע מדויק מהתסריט ושורה \"יבוא: \" עם הטקסט החדש; \"מחק: \" עם קטע מדויק; \"מחק פסקה: \" עם קטע מדויק מהפסקה; \"אחרי: \" עם קטע מדויק מהפסקה שאחריה נכנסות פסקאות חדשות, ושורה לכל פסקה שמתחילה ב-[תיאור], [דמות], [דיאלוג] או [הערת בימוי]; או \"החלף סצנה:\" ואחריו כל הסצנה החדשה בלי הכותרת. קטע מדויק = מילה במילה מהתסריט, בלי מירכאות מסביב, עד 100 תווים, וארוך מספיק כדי שיופיע רק פעם אחת. כל הצעה עומדת בפני עצמה: שתי הצעות לא נוגעות באותו טקסט.";
+  var SUG_FMT = "כשאתה מציע שינויים בתסריט, אל תשנה את המסמך. בסוף התשובה הוסף בלוק קוד (```) שמתחיל בשורה \"הצעות לתסריט:\". לכל הצעה: שורה \"הצעה N | סצנה M | למה: הסבר קצר\" (M = מספר הסצנה לפי סדר הכותרות), ואחריה הפעולות: \"במקום: \" עם קטע מדויק מהתסריט ושורה \"יבוא: \" עם הטקסט החדש; \"מחק: \" עם קטע מדויק; \"מחק פסקה: \" עם קטע מדויק מהפסקה; \"מחק שורה: \" עם קטע מדויק משורת דיאלוג, כדי למחוק את כל השורה יחד עם שם הדובר והערת הבימוי שלה; \"אחרי: \" עם קטע מדויק מהפסקה שאחריה נכנסות פסקאות חדשות, ושורה לכל פסקה שמתחילה ב-[תיאור], [דמות], [דיאלוג] או [הערת בימוי]; או \"החלף סצנה:\" ואחריו כל הסצנה החדשה בלי הכותרת. קטע מדויק = מילה במילה מהתסריט, בלי מירכאות מסביב, עד 100 תווים, וארוך מספיק כדי שיופיע רק פעם אחת. כל הצעה עומדת בפני עצמה: שתי הצעות לא נוגעות באותו טקסט.";
   function unq(t) { return String(t || "").trim().replace(/^["“”«'`]+/, "").replace(/["“”»'`]+$/, "").trim(); }
   // the block may come with markdown around it: code fences, bold, bullets, numbering
   function parseSugBlock(text) {
@@ -652,6 +653,18 @@
       return { n: c.n, sn: c.sn, why: c.why, ops: sg.ops, state: err ? "bad" : "new", err: err, bms: [] };
     });
   }
+  // "what can go": Claude reads the chosen scenes and suggests cuts, in the same block, walked through in the cards
+  var CUT_PROMPT = "מה אפשר להוריד. קרא במסמך רק את הסצנות שברשימה למטה, כל אחת מהכותרת שלה ועד הכותרת של הסצנה הבאה. אל תשנה את המסמך. " +
+    "קיצור אגרסיבי: הצע להוריד כל מה שהסצנה יכולה לעמוד בלעדיו, כדי להגיע לתסריט הכי הדוק שאפשר. אני אדלג על מה שלא מתאים לי. מה לחפש: " +
+    "שורות דיאלוג שחוזרות על עצמן, שמסבירות מה שכבר רואים, או שאומרות את הסבטקסט במילים; מילים ומשפטים מיותרים בתיאור (קצר אותם בלי לשנות מה קורה); " +
+    "חילופי דברים או ביט שלם שלא מקדם את הסצנה. לפני שאתה מציע להוריד משהו, חפש במסמך (חיפוש, לא קריאה מלאה) את מילות המפתח שלו, " +
+    "ואם סצנה אחרת תלויה בו, כתוב את זה ב\"למה\". אם לדעתך סצנה שלמה לא נחוצה, כתוב את זה רק בצ'אט: איזו סצנה, ומה הסרט מפסיד בלעדיה. סצנה שלמה לא נכנסת לבלוק. " +
+    "בצ'אט: שורה קצרה לכל הצעה, מה יורד ולמה. בסוף: " + SUG_FMT.replace(/^כשאתה מציע שינויים בתסריט, אל תשנה את המסמך\. בסוף התשובה /, "") +
+    " בקיצורים השתמש ב\"מחק:\" (מילים או משפט), ב\"מחק שורה:\" (שורת דיאלוג שלמה עם שם הדובר), ב\"מחק פסקה:\" (פסקת תיאור שלמה), או ב\"במקום:\" ו\"יבוא:\" כשמקצרים משפט. כל קיצור הוא הצעה נפרדת.\n\nהסצנות:\n";
+  function buildCutPrompt() {
+    var names = scenes.map(function (sc, i) { return beatSel[i] ? "- סצנה " + (i + 1) + ": " + (sc.h || "") : ""; }).filter(Boolean).join("\n");
+    return CUT_PROMPT + (names || "(עוד לא נבחרו סצנות)");
+  }
   function sugSave() {
     if (W.saveSugs) W.saveSugs((sugList || []).map(function (it) { return { n: it.n, sn: it.sn, why: it.why, ops: it.ops, state: it.state, err: it.err }; }));
   }
@@ -662,6 +675,7 @@
       if (o.op === "replace") return '<div class="sugl' + fd(o.old) + '"><span class="sugt">במקום</span><s>' + esc(o.old) + '</s></div><div class="sugl"><span class="sugt">יבוא</span>' + esc(o.neu) + '</div>';
       if (o.op === "delete") return '<div class="sugl' + fd(o.old) + '"><span class="sugt">מחק</span><s>' + esc(o.old) + '</s></div>';
       if (o.op === "delpara") return '<div class="sugl' + fd(o.old) + '"><span class="sugt">מחק פסקה</span><s>' + esc(o.old) + '</s></div>';
+      if (o.op === "delline") return '<div class="sugl' + fd(o.old) + '"><span class="sugt">מחק שורה</span><s>' + esc(o.old) + '</s> <small>(עם שם הדובר)</small></div>';
       var ls = o.lines.map(function (ln) { return '<div class="sugl"><span class="sugt">' + esc(ln.style) + '</span>' + esc(ln.text) + '</div>'; }).join("");
       return (o.op === "scene" ? '<div class="sugi"><b>שכתוב של כל הסצנה</b> (הכותרת נשארת). "צריך תיקון" מחזיר אותה.</div>' : '<div class="sugi' + fd(o.after) + '">אחרי: ' + esc(o.after) + '</div>') + ls;
     }).join('<div class="sugsep"></div>');
@@ -684,6 +698,11 @@
     if (sugSetupOpen || !sugList.length) {
       return '<div class="promptbox">' +
         (sugList.length ? '<div class="beattop"><button class="lb" id="sugback">◂ חזרה להצעות</button></div>' : '') +
+        '<div class="toolh">מה אפשר להוריד?</div>' +
+        '<div class="toolnote">בחר סצנות, העתק את הבקשה ל-Claude, והדבק את התשובה שלו בתיבה שלמטה. כל קיצור מופיע בכרטיס משלו.</div>' +
+        pickerHtml() +
+        '<textarea id="cuttext" readonly rows="3">' + esc(buildCutPrompt()) + '</textarea>' +
+        '<button class="lb on" id="cutcopy">העתק בקשה</button> <span class="chgstat" id="cutcopied"></span>' +
         '<div class="toolh">תשובת Claude</div>' +
         '<textarea id="sugreply" rows="6" placeholder="העתק מ-Claude את כל התשובה, עם הבלוק &quot;הצעות לתסריט&quot; שבסוף, והדבק כאן">' + esc(sugReply) + '</textarea>' +
         '<button class="lb on" id="sugapply">הצג הצעות</button>' +
@@ -696,7 +715,7 @@
         '<span class="cardpos">' + label + '</span>' +
         '<span class="cardnav"><button class="lb" id="sugprev" title="הקודמת">→</button><button class="lb" id="sugnext" title="הבאה">←</button></span></div>';
     };
-    var foot = '<div class="cardfoot"><button class="linkbtn" id="sugnew">הדבק הצעות חדשות</button> · <button class="linkbtn" id="sugclear">נקה הכל</button></div>';
+    var foot = '<div class="cardfoot"><button class="linkbtn" id="sugnew">הצעות חדשות / מה להוריד</button> · <button class="linkbtn" id="sugclear">נקה הכל</button></div>';
     if (sugListMode) {
       return '<div class="card">' + top(open.length + " פתוחות מתוך " + sugList.length) + sugList.map(function (it, k) {
         return '<button class="sugrow s-' + it.state + (k === sugIdx ? ' sel' : '') + '" data-k="' + k + '"><b>הצעה ' + it.n + (it.sn ? ' · סצנה ' + it.sn : '') + '</b>' +
@@ -786,6 +805,7 @@
       if (o.op === "replace") return "במקום: " + o.old + "\nיבוא: " + o.neu;
       if (o.op === "delete") return "מחק: " + o.old;
       if (o.op === "delpara") return "מחק פסקה: " + o.old;
+      if (o.op === "delline") return "מחק שורה: " + o.old;
       return (o.op === "scene" ? "החלף סצנה:" : "אחרי: " + o.after) + "\n" + o.lines.map(function (l) { return "[" + l.style + "] " + l.text; }).join("\n");
     }).join("\n");
     return "תקן את ההצעה הזו לתסריט, בסצנה " + it.sn + (sh ? " (" + sh + ")" : "") + ". קרא במסמך רק את הסצנה הזו ואל תשנה את המסמך.\nההצעה הנוכחית:\n" + cur +
@@ -797,6 +817,15 @@
     fallbackCopy(text); done();
   }
   function sugClick(e) {
+    if (e.target.closest("#cutcopy")) { copyFrom("cuttext", "cutcopied"); return; }
+    if (e.target.closest("#beatsfold")) { beatsPickOpen = !beatsPickOpen; renderList(); return; }
+    if (e.target.closest("#beatsall") || e.target.closest("#beatsnone")) {
+      var allOn = !!e.target.closest("#beatsall");
+      scenes.forEach(function (sc, i) { beatSel[i] = allOn; });
+      document.querySelectorAll(".beatcb").forEach(function (cb) { cb.checked = allOn; });
+      refreshPrompts(); return;
+    }
+    if (e.target.classList && e.target.classList.contains("beatcb")) { beatSel[+e.target.dataset.i] = e.target.checked; refreshPrompts(); return; }
     if (e.target.closest("#sugapply")) { sugApply(); return; }
     if (e.target.closest("#sugnew")) { sugSetupOpen = true; renderList(); return; }
     if (e.target.closest("#sugback")) { sugSetupOpen = false; renderList(); return; }
@@ -994,7 +1023,7 @@
   function parseSug(raw) {
     if (!raw) return null;
     var ls = raw.replace(/[\r\u000b\u2028]/g, "\n")
-      .replace(/\s*(\[(?:תיאור|דמות|דיאלוג|הערת בימוי|כותרת סצנה)\]|החלף סצנה:|במקום:|יבוא:|רצף:|אחרי:|מחק פסקה:|מחק:)/g, "\n$1")
+      .replace(/\s*(\[(?:תיאור|דמות|דיאלוג|הערת בימוי|כותרת סצנה)\]|החלף סצנה:|במקום:|יבוא:|רצף:|אחרי:|מחק שורה:|מחק פסקה:|מחק:)/g, "\n$1")
       .split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
     var head = (ls.shift() || "").replace(/^הצעה:\s*/, "");
     var sg = { ops: [], warn: [], info: [] }, add = null, rp = null;
@@ -1007,6 +1036,7 @@
       } else if (/^אחרי:/.test(l)) { add = { op: "add", after: l.replace(/^אחרי:\s*/, ""), lines: [] }; sg.ops.push(add); }
       else if (/^במקום:/.test(l)) { rp = { op: "replace", old: l.replace(/^במקום:\s*/, ""), neu: "" }; sg.ops.push(rp); add = null; }
       else if (/^יבוא:/.test(l)) { if (rp) rp.neu = l.replace(/^יבוא:\s*/, ""); add = null; }
+      else if (/^מחק שורה:/.test(l)) { sg.ops.push({ op: "delline", old: l.replace(/^מחק שורה:\s*/, "") }); add = null; }
       else if (/^מחק פסקה:/.test(l)) { sg.ops.push({ op: "delpara", old: l.replace(/^מחק פסקה:\s*/, "") }); add = null; }
       else if (/^מחק:/.test(l)) { sg.ops.push({ op: "delete", old: l.replace(/^מחק:\s*/, "") }); add = null; }
       else if (/^רצף:/.test(l)) {
@@ -1090,6 +1120,7 @@
       if (o.op === "replace") return '<div class="sugl findable" data-find="' + esc(o.old) + '"><span class="sugt">במקום</span><s>' + esc(o.old) + '</s></div><div class="sugl"><span class="sugt">יבוא</span>' + esc(o.neu) + '</div>';
       if (o.op === "delete") return '<div class="sugl findable" data-find="' + esc(o.old) + '"><span class="sugt">מחק</span><s>' + esc(o.old) + '</s></div>';
       if (o.op === "delpara") return '<div class="sugl findable" data-find="' + esc(o.old) + '"><span class="sugt">מחק פסקה</span><s>' + esc(o.old) + '</s></div>';
+      if (o.op === "delline") return '<div class="sugl findable" data-find="' + esc(o.old) + '"><span class="sugt">מחק שורה</span><s>' + esc(o.old) + '</s></div>';
       return (o.after ? '<div class="sugi findable" data-find="' + esc(o.after) + '">אחרי: ' + esc(o.after) + '</div>' : '<div class="sugi">אחרי הפסקה המסומנת</div>') +
         o.lines.map(function (l) { return '<div class="sugl"><span class="sugt">' + esc(l.style) + '</span>' + esc(l.text) + '</div>'; }).join("");
     }).join('<div class="sugsep"></div>');
