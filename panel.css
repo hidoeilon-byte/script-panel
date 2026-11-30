@@ -495,3 +495,8 @@ body.noheader #styles, body.noheader .status, body.noheader #locbox { display: n
 .dpn { font-size:11.5px; color:#333; margin:2px 0; }
 .dpwarn { font-size:12px; color:#b45309; margin:6px 0 4px; }
 .dpfoot { margin-top:6px; text-align:left; }
+/* edit a suggestion before inserting */
+.sugedbox { border-style: solid; border-color: #7a9cc6; }
+.sugedta { width: 100%; box-sizing: border-box; font: inherit; direction: rtl; margin: 2px 0 6px; padding: 6px; border: 1px solid #b8c6d8; border-radius: 6px; resize: vertical; }
+.sugbtn2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.sugbtn2 .instrbtn { margin-top: 0; }
