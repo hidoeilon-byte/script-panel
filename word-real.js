@@ -185,6 +185,26 @@
       });
     },
 
+    // scene headings are outline level 1, so Word shows a collapse arrow next to every scene.
+    // Changes only the style, and only when it isn't set yet.
+    sceneOutline: function () {
+      if (!Office.context.requirements.isSetSupported("WordApi", "1.5")) return Promise.resolve("unsupported");
+      return run(function (ctx) {
+        var st = ctx.document.getStyles().getByNameOrNullObject("כותרת סצנה");
+        st.load("isNullObject");
+        return ctx.sync().then(function () {
+          if (st.isNullObject) return "nostyle";
+          var pf = st.paragraphFormat;
+          pf.load("outlineLevel");
+          return ctx.sync().then(function () {
+            if (pf.outlineLevel === "OutlineLevel1" || pf.outlineLevel === 1) return "ok";
+            pf.outlineLevel = "OutlineLevel1";
+            return ctx.sync().then(function () { return "set"; });
+          });
+        });
+      });
+    },
+
     paragraphs: function () {
       return run(function (ctx) {
         var ps = ctx.document.body.paragraphs;

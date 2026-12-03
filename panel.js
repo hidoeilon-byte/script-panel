@@ -2523,6 +2523,7 @@
 
   // ---------- start
   W.ready().then(function () {
+    if (W.sceneOutline) W.sceneOutline().catch(function () {});
     buildStyleButtons();
     wire();
     wireLoc();
