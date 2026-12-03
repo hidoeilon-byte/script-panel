@@ -1475,9 +1475,10 @@
         '<button class="askicon askclaude-fb" data-i="' + k + '" title="שלח ל-Claude">✳</button>' +
         '<button class="todocheck fbcheck" data-i="' + k + '">' + (t.done ? "✓" : "") + '</button>' +
         '<div class="todobody"><textarea class="fbta" data-i="' + k + '" rows="2">' + esc(String(t.text || "").replace(/^\s*\[[^\]]+\]\s*/, "")) + '</textarea>' +
+        lnkHtml(t, "fb", k) +
         (fbMeta === k ? '<div class="fbmeta"><input class="fbch" list="charlist" data-i="' + k + '" value="' + esc(t.ch || "") + '" placeholder="דמות, דמות">' +
         '</div>' : '') +
-        '</div><div class="todoacts">' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + '' + '<div class="fbcap" data-i="' + k + '">' + esc([t.ch, (t.pt || fltStageOf(t))].filter(Boolean).join(" · ")) + '</div>' + curBtn + '<div class="fbdots">' + dots + '</div><button class="linkbtn fbdel" data-i="' + k + '">מחק</button></div></div>';
+        '</div><div class="todoacts">' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + '<button class="linkbtn lnkadd" data-kind="fb" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ">🔗 קשר למסומן</button>' + '<div class="fbcap" data-i="' + k + '">' + esc([t.ch, (t.pt || fltStageOf(t))].filter(Boolean).join(" · ")) + '</div>' + curBtn + '<div class="fbdots">' + dots + '</div><button class="linkbtn fbdel" data-i="' + k + '">מחק</button></div></div>';
     }).join("") + '</div>';
     if (!fbItems.length) html += '<div class="empty">עוד אין פריטים מהשיחה עם המרצה.</div>';
     list.innerHTML = html;
@@ -1487,6 +1488,31 @@
   // ---------- personal list (שלי): thoughts and things to work on, kept in the document
   var todos = null, todoDraft = "", todoLinking = "";
   function saveTodos() { W.saveTodo(todos); }
+  // ---------- notes linked to lines in the script (my notes and feedback)
+  function lnkHtml(t, kind, k) {
+    if (!t.lines || !t.lines.length) return "";
+    return '<div class="lnklist">' + t.lines.map(function (ln, j) {
+      return '<span class="lnkchip"><button class="lnkgo" data-kind="' + kind + '" data-i="' + k + '" data-j="' + j + '" title="קפוץ לשורה">🔗 ' + esc(ln.q) + '</button>' +
+        '<button class="lnkdel" data-kind="' + kind + '" data-i="' + k + '" data-j="' + j + '" title="הסר קישור">✕</button></span>';
+    }).join("") + '</div>';
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".lnkadd, .lnkgo, .lnkdel");
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var fb = b.dataset.kind === "fb", arr = fb ? fbItems : todos, it = arr && arr[+b.dataset.i];
+    if (!it) return;
+    var save = function () { if (fb) saveFeedback(); else saveTodos(); renderList(); };
+    if (b.classList.contains("lnkadd")) {
+      W.linkSelection().then(function (ln) { it.lines = (it.lines || []).concat([ln]); save(); }).catch(showErr);
+    } else if (b.classList.contains("lnkgo")) {
+      W.gotoLink(it.lines[+b.dataset.j]).then(function (ok) { if (!ok) showErr(new Error("השורה כבר לא נמצאת בתסריט.")); }).catch(showErr);
+    } else {
+      var ln = it.lines.splice(+b.dataset.j, 1)[0];
+      if (ln) W.unlinkLine(ln.bm).catch(function () {});
+      save();
+    }
+  }, true);
   function renderTodo(list) {
     if (!todos) { todos = W.loadTodo() || []; }
     var open = todos.filter(function (t) { return !t.done; }).length;
@@ -1499,13 +1525,13 @@
       return '<div class="todoitem' + (t.done ? " done" : "") + '" data-i="' + k + '"' + (stageColorOf(t) ? ' style="border-inline-start:6px solid ' + stageColorOf(t) + '"' : "") + '>' +
         '<button class="todocheck" data-i="' + k + '">' + (t.done ? "✓" : "") + '</button>' +
         '<div class="todobody"><textarea class="ptta" data-i="' + k + '" rows="2">' + esc(t.text) + '</textarea>' +
-        (t.scene ? '<button class="linkbtn todoscene" data-i="' + k + '">📍 ' + esc(t.scene) + '</button>' : '') +
+        (t.scene ? '<button class="linkbtn todoscene" data-i="' + k + '">📍 ' + esc(t.scene) + '</button>' : '') + lnkHtml(t, "todo", k) +
         (todoLinking === String(k) ? '<div class="todolink">בחר כותרת סצנה בתסריט, ואז לחץ "קשר כאן"<br><button class="lb on" id="todolinkok" data-i="' + k + '">קשר לסצנה הנוכחית</button></div>' : '') +
         (todoMeta === k ? '<div class="fbmeta"><input class="todoch" data-i="' + k + '" value="' + esc(t.ch || "") + '" placeholder="דמות, דמות" list="charlist"></div>' : '') +
         '</div><div class="todoacts"><button class="fbcur todocur" data-i="' + k + '" title="שנה צבע (חלק במבנה)" style="background:' + (stageColorOf(t) || "transparent") + '"></button>' +
         '<span class="fbcap todocap" data-i="' + k + '">' + esc([t.ch, stNorm(t.pt)].filter(Boolean).join(" · ")) + '</span>' +
         (todoPick === k ? '<div class="stagepicks">' + STAGES.map(function (x) { var c = STAGE_COLORS[x]; return '<button class="stagepick todocol' + (stageColorOf(t) === c ? " on" : "") + '" data-i="' + k + '" data-s="' + x + '"><i style="background:' + c + '"></i>' + x + '</button>'; }).join("") + '</div>' : '') +
-        '<button class="askicon askclaude-todo" data-i="' + k + '" title="שלח ל-Claude">✳</button><button class="linkbtn todolinkbtn" data-i="' + k + '">קשר</button>' +
+        '<button class="askicon askclaude-todo" data-i="' + k + '" title="שלח ל-Claude">✳</button><button class="linkbtn todolinkbtn" data-i="' + k + '">קשר לסצנה</button><button class="linkbtn lnkadd" data-kind="todo" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ">🔗 קשר למסומן</button>' +
         '<button class="linkbtn tododel" data-i="' + k + '">מחק</button></div></div>';
     }).join("") + '</div>';
     if (!todos.length) html += '<div class="empty">אין עדיין פריטים. כתוב כאן מחשבה, והיא תישאר במסמך.</div>';

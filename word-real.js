@@ -1126,6 +1126,43 @@
     saveTodo: function (list) {
       try { var st = Office.context.document.settings; st.set("scenePanel.todo", list); st.saveAsync(); } catch (e) {}
     },
+    // a note linked to a line: a hidden bookmark over the selected text, so the link follows the text when it moves
+    linkSelection: function () {
+      if (!Office.context.requirements.isSetSupported("WordApi", "1.4")) return Promise.reject(new Error("הגרסה הזו של Word לא תומכת בקישור לשורות."));
+      return run(function (ctx) {
+        var sel = ctx.document.getSelection();
+        sel.load("text");
+        var p = sel.paragraphs.getFirst(); p.load("text");
+        return ctx.sync().then(function () {
+          var r = sel, q = String(sel.text || "").trim();
+          if (!q) { r = p.getRange("Content"); q = String(p.text || "").trim(); }
+          if (!q) throw new Error("סמן קודם שורה או מילים בתסריט.");
+          var bm = "zLnk" + Date.now().toString(36);
+          r.insertBookmark(bm);
+          return ctx.sync().then(function () { return { bm: bm, q: q.replace(/\s+/g, " ").slice(0, 70) }; });
+        });
+      });
+    },
+    gotoLink: function (ln) {
+      return run(function (ctx) {
+        var r = ctx.document.getBookmarkRangeOrNullObject(ln.bm);
+        r.load("isNullObject");
+        return ctx.sync().then(function () {
+          if (!r.isNullObject) { r.select(); return ctx.sync().then(function () { return true; }); }
+          var hits = ctx.document.body.search(String(ln.q).slice(0, 250).replace(/\^/g, "^^"), { matchCase: false });
+          hits.load("items");
+          return ctx.sync().then(function () {
+            if (!hits.items[0]) return false;
+            hits.items[0].select();
+            return ctx.sync().then(function () { return true; });
+          });
+        });
+      });
+    },
+    unlinkLine: function (bm) {
+      return run(function (ctx) { try { ctx.document.deleteBookmark(bm); } catch (e) {} return ctx.sync().catch(function () {}); });
+    },
+
     currentSceneTitle: function () {
       return run(function (ctx) {
         var sel = ctx.document.getSelection();

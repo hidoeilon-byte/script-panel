@@ -500,3 +500,17 @@ body.noheader #styles, body.noheader .status, body.noheader #locbox { display: n
 .sugedta { width: 100%; box-sizing: border-box; font: inherit; direction: rtl; margin: 2px 0 6px; padding: 6px; border: 1px solid #b8c6d8; border-radius: 6px; resize: vertical; }
 .sugbtn2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .sugbtn2 .instrbtn { margin-top: 0; }
+/* notes linked to lines */
+.lnklist { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+.lnkchip { display: flex; align-items: center; gap: 4px; }
+.lnkgo { flex: 1; text-align: start; font: inherit; font-size: 12px; background: rgba(120,150,200,.15); border: 0; border-radius: 6px; padding: 3px 6px; cursor: pointer; color: inherit; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lnkgo:hover { background: rgba(120,150,200,.3); }
+.lnkdel { border: 0; background: none; color: inherit; opacity: .5; cursor: pointer; font-size: 11px; }
+.lnkdel:hover { opacity: 1; }
+/* notes linked to lines */
+.lnklist { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+.lnkchip { display: flex; align-items: center; gap: 4px; }
+.lnkgo { flex: 1; text-align: start; font: inherit; font-size: 12px; background: rgba(120,150,200,.15); border: 0; border-radius: 6px; padding: 3px 6px; cursor: pointer; color: inherit; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lnkgo:hover { background: rgba(120,150,200,.3); }
+.lnkdel { border: 0; background: none; color: inherit; opacity: .5; cursor: pointer; font-size: 11px; }
+.lnkdel:hover { opacity: 1; }
