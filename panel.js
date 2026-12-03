@@ -168,11 +168,11 @@
     { g: "script", t: "תסריט", subs: [["struct", "מבנה"]] },
     { g: "notes", t: "הערות", subs: [["todo", "שלי"], ["feedback", "משוב"]] },
     { g: "comparisons", t: "השוואות", subs: [["changes", "דראפטים"], ["compare", "סינופסיס"]] },
-    { g: "analysis", t: "ניתוח הסרט", subs: [["beats", "ביטים"], ["chars", "דמויות"], ["sugs", "הצעות"]] }
+    { g: "analysis", t: "ניתוח הסרט", subs: [["beats", "ביטים"], ["chars", "דמויות"], ["sugs", "הצעות"], ["talk", "התייעצות"]] }
   ];
   function groupOf(v) {
     return v === "struct" || v === "heads" ? "script" : v === "notes" || v === "todo" || v === "feedback" || v === "answers" ? "notes" :
-      v === "changes" || v === "compare" ? "comparisons" : v === "beats" || v === "chars" || v === "acts" || v === "sugs" ? "analysis" : "script";
+      v === "changes" || v === "compare" ? "comparisons" : v === "beats" || v === "chars" || v === "acts" || v === "sugs" || v === "talk" ? "analysis" : "script";
   }
   // the tools that are rarely used live in the ⋯ menu of the top bar
   var moreOpen = false;
@@ -463,6 +463,7 @@
     var at = $("actstext"); if (at) at.value = buildActsPrompt();
     var bc = $("beatscount"); if (bc) bc.textContent = beatsCount();
     var ct = $("cuttext"); if (ct) ct.value = buildCutPrompt();
+    var tt = $("talktext"); if (tt) tt.value = buildTalkPrompt();
   }
   function beatsBox() {
     if (beatsList === null) beatsList = (W.loadBeats && W.loadBeats()) || [];
@@ -665,6 +666,44 @@
     var names = scenes.map(function (sc, i) { return beatSel[i] ? "- סצנה " + (i + 1) + ": " + (sc.h || "") : ""; }).filter(Boolean).join("\n");
     return CUT_PROMPT + (names || "(עוד לא נבחרו סצנות)");
   }
+  // ---------- consultation: a high-level talk about the film, no line edits
+  var talkQ = "", talkScenes = false;
+  function buildTalkPrompt() {
+    var beats = (W.loadBeats && W.loadBeats()) || [];
+    var map = scenes.map(function (sc, i) {
+      var bs = beats.filter(function (b) { return b.sn === i + 1; }).map(function (b) { return b.name; });
+      return (i + 1) + ". " + (sc.h || "") + (sc.s ? " — " + sc.s : "") + (bs.length ? " [ביטים: " + bs.join(" / ") + "]" : "");
+    }).join("\n");
+    var sel = talkScenes ? scenes.map(function (sc, i) { return beatSel[i] ? "- סצנה " + (i + 1) + ": " + (sc.h || "") : ""; }).filter(Boolean).join("\n") : "";
+    return "התייעצות: " + (talkQ.trim() || "(כתוב כאן מה מעסיק אותך בסרט)") +
+      "\n\nמפת הסרט מהחלונית (סצנה, תקציר, ביטים):\n" + (map || "(אין סצנות)") +
+      (sel ? "\n\nהסצנות שאני רוצה לדבר עליהן (קרא רק אותן במסמך):\n" + sel : "");
+  }
+  function talkBox() {
+    return '<div class="toolgrp"><div class="toolh">התייעצות על הסרט</div>' +
+      '<div class="toolnote">שיחה בגובה הסרט: נושא, דמויות, מבנה, מה הסרט רוצה להיות. Claude לא מציע שינויים בשורות ולא נוגע במסמך. הוא מקבל את מפת הסצנות, התקצירים והביטים מהחלונית.</div>' +
+      '<div class="toolh">מה מעסיק אותך?</div>' +
+      '<textarea id="talkq" rows="3" placeholder="למשל: אני מרגיש שהמערכה השנייה מאבדת את יעל. מה היא רוצה בכלל?">' + esc(talkQ) + '</textarea>' +
+      '<label class="beatrow"><input type="checkbox" id="talkscn"' + (talkScenes ? " checked" : "") + '><span>לדבר גם על סצנות מסוימות</span></label>' +
+      (talkScenes ? pickerHtml() : '') +
+      '<textarea id="talktext" readonly rows="3">' + esc(buildTalkPrompt()) + '</textarea>' +
+      '<button class="lb on" id="talkcopy">העתק פתיחה</button> <span class="chgstat" id="talkcopied"></span>' +
+      '<div class="toolnote">אפשר גם בלי הכפתור: מתחילים הודעה ל-Claude במילה "התייעצות:".</div></div>';
+  }
+  function talkClick(e) {
+    if (e.target.id === "talkscn") { talkScenes = e.target.checked; renderList(); return; }
+    if (e.target.closest("#talkcopy")) { talkQ = $("talkq").value; refreshPrompts(); copyFrom("talktext", "talkcopied"); return; }
+    if (e.target.closest("#beatsfold")) { beatsPickOpen = !beatsPickOpen; renderList(); return; }
+    if (e.target.closest("#beatsall") || e.target.closest("#beatsnone")) {
+      var on = !!e.target.closest("#beatsall");
+      scenes.forEach(function (sc, i) { beatSel[i] = on; });
+      renderList(); return;
+    }
+    if (e.target.classList && e.target.classList.contains("beatcb")) { beatSel[+e.target.dataset.i] = e.target.checked; refreshPrompts(); return; }
+  }
+  document.addEventListener("input", function (e) {
+    if (e.target && e.target.id === "talkq") { talkQ = e.target.value; var tt = $("talktext"); if (tt) tt.value = buildTalkPrompt(); }
+  });
   function sugSave() {
     if (W.saveSugs) W.saveSugs((sugList || []).map(function (it) { return { n: it.n, sn: it.sn, why: it.why, ops: it.ops, edOps: it.edOps || null, state: it.state, err: it.err }; }));
   }
@@ -1566,6 +1605,7 @@
     if (view === "tools") { list.className = "view-tools"; renderTools(list); return; }
     if (view === "acts") { list.className = "view-tools"; list.innerHTML = '<div class="toolgrp"><div class="toolh">סימון פעולות</div><div class="toolnote">Claude מזהה כל פעולה פיזית של הדמויות בסצנות שבחרת, וכל דמות מסומנת במרקר בצבע משלה.</div>' + actsBox() + '</div>'; return; }
     if (view === "beats") { list.className = "view-tools"; list.innerHTML = '<div class="toolgrp"><div class="toolh">ניתוח ביטים</div><div class="toolnote">Claude מחלק כל סצנה לביטים לפי התפניות בדינמיקה, צובע כל ביט, וכותב מה כל דמות באמת רוצה להגיד.</div>' + beatsBox() + '</div>'; return; }
+    if (view === "talk") { list.className = "view-tools"; list.innerHTML = talkBox(); return; }
     if (view === "sugs") { list.className = "view-tools"; list.innerHTML = '<div class="toolgrp"><div class="toolh">הצעות מ-Claude</div><div class="toolnote">מה ש-Claude הציע בצ\'אט, הצעה אחרי הצעה: רואים איפה היא בתסריט, ומחליטים אם להכניס.</div>' + sugsBox() + '</div>'; sugAuto(); return; }
     if (view === "chars") { list.className = "view-tools"; list.innerHTML = '<div class="toolgrp"><div class="toolh">ניתוח דמויות</div><div class="toolnote">לכל דמות: מה היא רוצה ומה חוסם אותה, לאורך כל הסרט ובכל סצנה.</div>' + charsBox() + '</div>'; return; }
     if (view === "notes") { view = "compare"; lsSet("view", view); renderList(); return; }
@@ -1660,10 +1700,10 @@
   }
   function render() {
     if (!selWatch && W.watchSelection) { selWatch = true; W.watchSelection(function (t) { selCache = t; }); }
-    document.body.classList.toggle("noheader", view === "notes" || view === "compare" || view === "todo" || view === "feedback" || view === "beats" || view === "chars" || view === "acts" || view === "sugs");
+    document.body.classList.toggle("noheader", view === "notes" || view === "compare" || view === "todo" || view === "feedback" || view === "beats" || view === "chars" || view === "acts" || view === "sugs" || view === "talk");
     renderBar();
     renderPlotBar();
-    var hideBars = view === "changes" || view === "tools" || view === "compare" || view === "notes" || view === "todo" || view === "feedback" || view === "answers" || view === "beats" || view === "chars" || view === "acts" || view === "sugs";
+    var hideBars = view === "changes" || view === "tools" || view === "compare" || view === "notes" || view === "todo" || view === "feedback" || view === "answers" || view === "beats" || view === "chars" || view === "acts" || view === "sugs" || view === "talk";
     $("markbar").hidden = hideBars;
     if (hideBars) $("plotbar").hidden = true;
     renderList();
@@ -2181,6 +2221,7 @@
         return;
       }
       if (view === "sugs") { sugClick(e); return; }
+      if (view === "talk") { talkClick(e); return; }
       if (view === "tools" || view === "compare" || view === "beats" || view === "chars" || view === "acts") {
         if (e.target.closest("#charsnew")) { charsSetupOpen = true; renderList(); return; }
         if (e.target.closest("#charscopy")) { copyFrom("charstext", "charscopied"); return; }
