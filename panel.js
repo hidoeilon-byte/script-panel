@@ -216,10 +216,13 @@
     return Math.min(100, 100 * ch / Math.max(base, 300));
   }
   function dpOver(r) { return !!(r && r.last > 0 && r.err === null && (r.total >= (r.lim || 20) || r.bs !== r.cs)); }
-  function dpCycle() {
+  var dpFail = 0;   // a draft the macro could not open: don't ask again for it, every ask opened its window
+  function dpCycle(force) {
     if (dpBusy || !W.readPct) return;
     dpBusy = true;
     W.readPct().then(function (r0) {
+      if (!force && r0 && r0.err && r0.last) dpFail = r0.last;
+      if (!force && dpFail && r0 && r0.last === dpFail) { dp = r0; renderBar(); return; }
       return panelItems().then(function (cur) {
         var snap = W.getSetting("scenePanel.draftSnap"), last = r0 && r0.last ? r0.last : (snap ? snap.n : 0);
         // a new draft was saved: what the panel holds now is the new starting point
@@ -230,6 +233,7 @@
           return new Promise(function (res) { setTimeout(res, 3500); });
         }).then(function () { return W.readPct(); }).then(function (r) {
           if (r) dp = r; else if (r0) dp = r0; else dp = { none: true };
+          dpFail = dp.err && dp.last ? dp.last : 0;
           if (dpOver(dp) && lsGet("dpWarn", "") !== String(dp.last)) { lsSet("dpWarn", String(dp.last)); dpOpen = true; }
           renderBar();
         });
@@ -1787,7 +1791,7 @@
       if (sa) { askSelection(sa); return; }
       if (e.target.closest("#more")) { moreOpen = !moreOpen; dpOpen = false; renderBar(); return; }
       if (e.target.closest("#dpct")) { dpOpen = !dpOpen; moreOpen = false; renderBar(); if (dpOpen && Date.now() - dpAsked > 20000) dpCycle(); return; }
-      if (e.target.closest("#dprefresh")) { dp = null; renderBar(); dpCycle(); return; }
+      if (e.target.closest("#dprefresh")) { dp = null; renderBar(); dpCycle(true); return; }
       if (e.target.closest("#dpsave")) {
         e.target.closest("#dpsave").textContent = "שומר…";
         W.sendRequest("force", "").catch(showErr);
