@@ -514,3 +514,4 @@ body.noheader #styles, body.noheader .status, body.noheader #locbox { display: n
 .lnkgo:hover { background: rgba(120,150,200,.3); }
 .lnkdel { border: 0; background: none; color: inherit; opacity: .5; cursor: pointer; font-size: 11px; }
 .lnkdel:hover { opacity: 1; }
+.fbsrc{font-size:11px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}

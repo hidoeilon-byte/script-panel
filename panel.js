@@ -1482,7 +1482,7 @@
         lnkHtml(t, "fb", k) +
         (fbMeta === k ? '<div class="fbmeta"><input class="fbch" list="charlist" data-i="' + k + '" value="' + esc(t.ch || "") + '" placeholder="דמות, דמות">' +
         '</div>' : '') +
-        '</div><div class="todoacts">' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + '<button class="linkbtn lnkadd" data-kind="fb" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ">🔗 קשר למסומן</button>' + '<div class="fbcap" data-i="' + k + '">' + esc([t.ch, (t.pt || fltStageOf(t))].filter(Boolean).join(" · ")) + '</div>' + curBtn + '<div class="fbdots">' + dots + '</div><button class="linkbtn fbdel" data-i="' + k + '">מחק</button></div></div>';
+        '</div><div class="todoacts">' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + '<button class="linkbtn lnkadd" data-kind="fb" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ">🔗 קשר למסומן</button>' + '<div class="fbcap" data-i="' + k + '">' + esc([t.ch, (t.pt || fltStageOf(t))].filter(Boolean).join(" · ")) + '</div>' + (t.src ? '<div class="fbsrc" title="מקור ההערה">📄 ' + esc(t.src) + '</div>' : '') + curBtn + '<div class="fbdots">' + dots + '</div><button class="linkbtn fbdel" data-i="' + k + '">מחק</button></div></div>';
     }).join("") + '</div>';
     if (!fbItems.length) html += '<div class="empty">עוד אין פריטים מהשיחה עם המרצה.</div>';
     list.innerHTML = html;
@@ -2034,10 +2034,12 @@
           return;
         }
         if (e.target.closest("#fbpasteok")) {
-          var fn = 0;
+          var fn = 0, fsrc = "";
           ($("fbpaste").value || "").split("\n").forEach(function (ln) {
             var t = ln.trim(); if (!t) return;
             t = t.replace(/^[-•*]\s*/, "");
+            var srcm = t.match(/^\**\s*מקור:\s*(.+?)\s*\**$/);
+            if (srcm) { fsrc = srcm[1].replace(/\.$/, "").trim(); return; }
             var sm = t.match(/סצנ(?:ה|ות)\s*(\d+)/);
             var sn = sm ? +sm[1] : 0;
             var chm = t.match(/דמות:\s*([^|]+)/), ptm = t.match(/חלק:\s*([^|]+)/);
@@ -2047,7 +2049,7 @@
             var catm = (clean || t).match(/\[([^\]]+)\]/);
             var cat = catm ? catm[1].trim() : "";
             var body = (clean || t).replace(/\[[^\]]+\]\s*/, "").trim();
-            fbItems.push({ text: body || clean || t, done: false, sn: sn, cat: cat, ch: ch, pt: STAGES.indexOf(stNorm(pt)) >= 0 ? stNorm(pt) : "" }); fn++;
+            fbItems.push({ text: body || clean || t, done: false, sn: sn, cat: cat, ch: ch, pt: STAGES.indexOf(stNorm(pt)) >= 0 ? stNorm(pt) : "", src: fsrc }); fn++;
           });
           fbPaste = "";
           if (fn) saveFeedback();
