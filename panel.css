@@ -515,3 +515,8 @@ body.noheader #styles, body.noheader .status, body.noheader #locbox { display: n
 .lnkdel { border: 0; background: none; color: inherit; opacity: .5; cursor: pointer; font-size: 11px; }
 .lnkdel:hover { opacity: 1; }
 .fbsrc{font-size:11px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
+.fbsrcbar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:6px 0}
+.fbsrcchip{border:1px solid #cbd5e1;background:#fff;border-radius:12px;padding:3px 10px;font-size:12px;cursor:pointer}
+.fbsrcchip.on{background:#1e3a8a;color:#fff;border-color:#1e3a8a}
+.fbsrcn{opacity:.7;font-size:11px}
+.fbsrcren{display:flex;gap:4px;margin-bottom:6px}.fbsrcren input{flex:1;min-width:0}
