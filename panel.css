@@ -623,3 +623,6 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 .mttitle { background: transparent; border: 0; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; padding: 2px 0; text-align: start; }
 .mtanal { white-space: pre-wrap; font-size: 12.5px; line-height: 1.5; margin-top: 6px; }
 .mtdate { font-size: 10px; opacity: .6; }
+.snsel { font: inherit; font-size: 11px; max-width: 74px; background: transparent; color: var(--accent); border: 0; text-decoration: underline; cursor: pointer; padding: 0; }
+.snsel option { color: initial; }
+.todoitem .fbscene, .todoitem .todoscene { text-decoration: none !important; padding: 0 !important; }

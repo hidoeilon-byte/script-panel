@@ -1514,7 +1514,7 @@
         lnkHtml(t, "fb", k) +
         (fbMeta === k ? '<div class="fbmeta"><input class="fbch" list="charlist" data-i="' + k + '" value="' + esc(t.ch || "") + '" placeholder="דמות, דמות">' +
         '</div>' : '') +
-        '</div><div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + (t.sn ? '' : '<button class="linkbtn snlink" data-kind="fb" data-i="' + k + '" title="קשר לסצנה שבה נמצא הסמן בתסריט">סצנה</button>') + '<button class="linkbtn lnkadd" data-kind="fb" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ"><span class="ic">🔗</span><span class="icl">קישור</span></button>' + '<div class="fbcap" data-i="' + k + '">' + "" + '</div>' + (t.src ? '<button class="linkbtn fbsrc fbsrcgo" data-i="' + k + '" title="פתח את המסמך המקורי וסמן את המקום">📄 ' + esc(fbSrcName(t.src)) + '</button>' : '') + curBtn + '<button class="linkbtn fbcap chbtn" data-i="' + k + '"><span class="ic">👤</span>' + (t.ch ? '<span class="icl chn">' + esc(t.ch) + '</span>' : '') + '</button><button class="linkbtn fbdel trash" data-i="' + k + '" title="מחק">🗑</button>' + stageRow("fbdot", k, t) + '</div></div>';
+        '</div><div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '" title="קפוץ לסצנה">📍</button>' : '') + snSelect("fb", k, t.sn || 0) + '<button class="linkbtn lnkadd" data-kind="fb" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ"><span class="ic">🔗</span><span class="icl">קישור</span></button>' + '<div class="fbcap" data-i="' + k + '">' + "" + '</div>' + (t.src ? '<button class="linkbtn fbsrc fbsrcgo" data-i="' + k + '" title="פתח את המסמך המקורי וסמן את המקום">📄 ' + esc(fbSrcName(t.src)) + '</button>' : '') + curBtn + '<button class="linkbtn fbcap chbtn" data-i="' + k + '"><span class="ic">👤</span>' + (t.ch ? '<span class="icl chn">' + esc(t.ch) + '</span>' : '') + '</button><button class="linkbtn fbdel trash" data-i="' + k + '" title="מחק">🗑</button>' + stageRow("fbdot", k, t) + '</div></div>';
     }).join("") + '</div>';
     if (!fbItems.length) html += '<div class="empty">עוד אין פריטים מהשיחה עם המרצה.</div>';
     list.innerHTML = html;
@@ -1593,6 +1593,29 @@
     for (var i = 0; i < (scenes || []).length; i++) if (scenes[i] && scenes[i].h === t.scene) return "סצנה " + (i + 1);
     return "סצנה";
   }
+  function todoSceneNum(t) {
+    if (!t.scene) return 0;
+    for (var i = 0; i < (scenes || []).length; i++) if (scenes[i] && scenes[i].h === t.scene) return i + 1;
+    return 0;
+  }
+  // choose a scene from the list (1 … last); the first option clears it
+  function snSelect(kind, k, cur) {
+    return '<select class="snsel" data-kind="' + kind + '" data-i="' + k + '" title="קשר לסצנה">' +
+      '<option value="0">' + (cur ? "בלי סצנה" : "סצנה") + '</option>' +
+      (scenes || []).map(function (sc, i) {
+        var h = String((sc && sc.h) || "").replace(/^\s*\d+[.\s]*/, "");
+        return '<option value="' + (i + 1) + '"' + (cur === i + 1 ? " selected" : "") + '>סצנה ' + (i + 1) + (h ? " · " + esc(h.slice(0, 28)) : "") + '</option>';
+      }).join("") + '</select>';
+  }
+  document.addEventListener("change", function (e) {
+    if (!e.target.classList || !e.target.classList.contains("snsel")) return;
+    e.stopPropagation();
+    var kind = e.target.dataset.kind, n = +e.target.value, i = +e.target.dataset.i;
+    if (kind === "todo") { var t = todos[i]; if (!t) return; t.scene = n ? scenes[n - 1].h : ""; saveTodos(); }
+    else if (kind === "rw") { var r = rwLoad()[i]; if (!r) return; r.sn = n; rwSave(); }
+    else { var f = fbItems[i]; if (!f) return; f.sn = n; saveFeedback(); }
+    renderList();
+  }, true);
   function renderTodo(list) {
     if (!todos) { todos = W.loadTodo() || []; }
     var open = todos.filter(function (t) { return !t.done; }).length;
@@ -1605,13 +1628,13 @@
       return '<div class="todoitem' + (t.done ? " done" : "") + '" data-i="' + k + '"' + (stageColorOf(t) ? ' style="border-inline-start:6px solid ' + stageColorOf(t) + '"' : "") + '>' +
         '<button class="todocheck" data-i="' + k + '">' + (t.done ? "✓" : "") + '</button>' +
         '<div class="todobody"><textarea class="ptta" data-i="' + k + '" rows="2">' + esc(t.text) + '</textarea>' +
-        (t.scene ? '<button class="linkbtn todoscene" data-i="' + k + '" title="' + esc(t.scene) + '">📍 ' + esc(todoSceneLbl(t)) + '</button>' : '') + lnkHtml(t, "todo", k) +
+        (t.scene ? '<button class="linkbtn todoscene" data-i="' + k + '" title="קפוץ לסצנה">📍</button>' : '') + snSelect("todo", k, todoSceneNum(t)) + lnkHtml(t, "todo", k) +
         (todoLinking === String(k) ? '<div class="todolink">בחר כותרת סצנה בתסריט, ואז לחץ "קשר כאן"<br><button class="lb on" id="todolinkok" data-i="' + k + '">קשר לסצנה הנוכחית</button></div>' : '') +
         (todoMeta === k ? '<div class="fbmeta"><input class="todoch" data-i="' + k + '" value="' + esc(t.ch || "") + '" placeholder="דמות, דמות" list="charlist"></div>' : '') +
         '</div><div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + '<button class="fbcur todocur" data-i="' + k + '" title="שנה צבע (חלק במבנה)" style="background:' + (stageColorOf(t) || "transparent") + '"></button>' +
         '<span class="fbcap todocap" data-i="' + k + '">' + "" + '</span>' +
         (todoPick === k ? '<div class="stagepicks">' + STAGES.map(function (x) { var c = STAGE_COLORS[x]; return '<button class="stagepick todocol' + (stageColorOf(t) === c ? " on" : "") + '" data-i="' + k + '" data-s="' + x + '"><i style="background:' + c + '"></i>' + x + '</button>'; }).join("") + '</div>' : '') +
-        '<button class="askicon askclaude-todo" data-i="' + k + '" title="שלח ל-Claude">✳</button>' + (t.scene ? '' : '<button class="linkbtn todolinkbtn" data-i="' + k + '" title="קשר לסצנה">סצנה</button>') + '<button class="linkbtn lnkadd" data-kind="todo" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ"><span class="ic">🔗</span><span class="icl">קישור</span></button>' +
+        '<button class="askicon askclaude-todo" data-i="' + k + '" title="שלח ל-Claude">✳</button><button class="linkbtn lnkadd" data-kind="todo" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ"><span class="ic">🔗</span><span class="icl">קישור</span></button>' +
         '<button class="linkbtn todocap chbtn" data-i="' + k + '"><span class="ic">👤</span>' + (t.ch ? '<span class="icl chn">' + esc(t.ch) + '</span>' : '') + '</button><button class="linkbtn tododel trash" data-i="' + k + '" title="מחק">🗑</button>' + stageRow("todocol", k, t) + '</div></div>';
     }).join("") + '</div>';
     if (!todos.length) html += '<div class="empty">אין עדיין פריטים. כתוב כאן מחשבה, והיא תישאר במסמך.</div>';
@@ -1707,7 +1730,7 @@
         '<div class="todobody"><textarea class="rwta" data-i="' + k + '" rows="' + Math.max(2, Math.ceil(String(t.text || "").length / 38)) + '">' + esc(t.text || "") + '</textarea>' +
         lnkHtml(t, "rw", k) +
         (rwMeta === k ? '<div class="fbmeta"><input class="rwch" list="charlist" data-i="' + k + '" value="' + esc(t.ch || "") + '" placeholder="דמות, דמות"></div>' : '') + '</div>' +
-        '<div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + (t.sn ? '' : '<button class="linkbtn snlink" data-kind="rw" data-i="' + k + '" title="קשר לסצנה שבה נמצא הסמן בתסריט">סצנה</button>') +
+        '<div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '" title="קפוץ לסצנה">📍</button>' : '') + snSelect("rw", k, t.sn || 0) +
         '<div class="fbcap">' + "" + '</div><button class="linkbtn rwchbtn chbtn" data-i="' + k + '"><span class="ic">👤</span>' + (t.ch ? '<span class="icl chn">' + esc(t.ch) + '</span>' : '') + '</button><button class="linkbtn rwdel trash" data-i="' + k + '" title="מחק">🗑</button>' + stageRow("rwcol", k, t) + '</div></div>';
     }).join("") + '</div>';
     if (!arr.length) html += '<div class="empty">עוד אין קטעים לשכתוב.</div>';
