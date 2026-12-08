@@ -585,3 +585,7 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 .todoitem .stagewrap { display: inline-flex !important; }
 .itmore { display: none !important; }
 .todoitem.open .todoacts { background: transparent; padding: 0; }
+.todoitem .todoacts { gap: 14px !important; align-items: flex-end; }
+.todoitem .chbtn, .todoitem .lnkadd { flex-direction: column; align-items: center; gap: 1px; text-decoration: none !important; line-height: 1.1; }
+.todoitem .chbtn .ic, .todoitem .lnkadd .ic { font-size: 14px; }
+.todoitem .chbtn .icl, .todoitem .lnkadd .icl { font-size: 10px; }
