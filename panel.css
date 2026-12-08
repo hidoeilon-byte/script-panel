@@ -611,3 +611,5 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 .todoitem .stagewrap.pick { position: relative; }
 .stagewrap .stagelist { position: absolute !important; bottom: 24px; inset-inline-start: -4px; z-index: 60; margin: 0 !important; box-shadow: 0 4px 14px rgba(0,0,0,.35) !important; }
 .stagewrap .stagelist { inset-inline-start: auto !important; inset-inline-end: -4px !important; background: var(--bg) !important; }
+.todoitem .trash { order: 200 !important; margin-inline-start: auto !important; text-decoration: none !important; font-size: 14px; opacity: .6; }
+.todoitem .trash:hover { opacity: 1; }
