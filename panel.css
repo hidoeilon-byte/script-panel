@@ -600,3 +600,9 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 .stagelist .stagepick i { width: 10px !important; height: 10px !important; min-width: 10px; flex-shrink: 0; border-radius: 50%; display: inline-block !important; }
 .stagelist .stagepick.fbdot, .stagelist .stagepick { width: auto !important; height: auto !important; border-radius: 10px !important; border: 1px solid transparent !important; }
 .stagelist .stagepick.on { border-color: var(--accent) !important; }
+/* stage list: colours only, in a small strip */
+.stagewrap .stagelist { width: auto !important; display: none; flex-wrap: nowrap !important; gap: 2px !important; padding: 4px 6px !important; border: 1px solid rgba(127,127,127,.4); border-radius: 14px; background: var(--bg); }
+.stagewrap.pick .stagelist { display: inline-flex !important; }
+.todoitem .stagewrap.pick { flex: 0 0 auto !important; flex-direction: row !important; align-items: center; gap: 6px; order: 9 !important; }
+.stagelist .stagepick, .stagelist .stagepick.fbdot { padding: 3px !important; border-radius: 50% !important; }
+.stagelist .stagepick i { width: 14px !important; height: 14px !important; }

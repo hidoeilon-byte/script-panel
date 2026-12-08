@@ -1755,8 +1755,8 @@
     return '<span class="stagewrap"><button class="stagedot" title="שנה שלב" style="background:' + (cur || "transparent") + '"></button>' +
       '<span class="stagelist">' + STAGES.map(function (x) {
       var c = STAGE_COLORS[x];
-      return '<button class="stagepick ' + cls + (cur === c ? " on" : "") + '" data-i="' + k + '" data-s="' + x + '"><i style="background:' + c + '"></i>' + x + '</button>';
-    }).join("") + '<button class="stagepick ' + cls + (cur ? "" : " on") + '" data-i="' + k + '" data-s=""><i class="none"></i>כללי</button></span></span>';
+      return '<button class="stagepick ' + cls + (cur === c ? " on" : "") + '" data-i="' + k + '" data-s="' + x + '" title="' + x + '"><i style="background:' + c + '"></i></button>';
+    }).join("") + '<button class="stagepick ' + cls + (cur ? "" : " on") + '" data-i="' + k + '" data-s="" title="כללי"><i class="none"></i></button></span></span>';
   }
   document.addEventListener("click", function (e) {
     var d = e.target.closest && e.target.closest(".stagedot");
