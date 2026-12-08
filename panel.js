@@ -166,12 +166,12 @@
   // three groups; each group has two sub-tabs
   var GROUPS = [
     { g: "script", t: "תסריט", subs: [["struct", "מבנה"]] },
-    { g: "notes", t: "הערות", subs: [["todo", "שלי"], ["feedback", "משוב"]] },
+    { g: "notes", t: "הערות", subs: [["todo", "שלי"], ["feedback", "משוב"], ["rewrite", "שכתוב"]] },
     { g: "comparisons", t: "השוואות", subs: [["changes", "דראפטים"], ["compare", "סינופסיס"]] },
     { g: "analysis", t: "ניתוח הסרט", subs: [["beats", "ביטים"], ["chars", "דמויות"], ["sugs", "הצעות"], ["talk", "התייעצות"]] }
   ];
   function groupOf(v) {
-    return v === "struct" || v === "heads" ? "script" : v === "notes" || v === "todo" || v === "feedback" || v === "answers" ? "notes" :
+    return v === "struct" || v === "heads" ? "script" : v === "notes" || v === "todo" || v === "feedback" || v === "rewrite" || v === "answers" ? "notes" :
       v === "changes" || v === "compare" ? "comparisons" : v === "beats" || v === "chars" || v === "acts" || v === "sugs" || v === "talk" ? "analysis" : "script";
   }
   // the tools that are rarely used live in the ⋯ menu of the top bar
@@ -1564,9 +1564,9 @@
     var b = e.target.closest && e.target.closest(".lnkadd, .lnkgo, .lnkdel");
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
-    var fb = b.dataset.kind === "fb", arr = fb ? fbItems : todos, it = arr && arr[+b.dataset.i];
+    var fb = b.dataset.kind === "fb", rw = b.dataset.kind === "rw", arr = rw ? rwLoad() : fb ? fbItems : todos, it = arr && arr[+b.dataset.i];
     if (!it) return;
-    var save = function () { if (fb) saveFeedback(); else saveTodos(); renderList(); };
+    var save = function () { if (rw) rwSave(); else if (fb) saveFeedback(); else saveTodos(); renderList(); };
     if (b.classList.contains("lnkadd")) {
       W.linkSelection().then(function (ln) { it.lines = (it.lines || []).concat([ln]); save(); }).catch(showErr);
     } else if (b.classList.contains("lnkgo")) {
@@ -1625,7 +1625,7 @@
       h += '<textarea id="snmine" rows="3" placeholder="מה מפריע לך בקטע הזה?">' + esc(sn.mine || "") + '</textarea>' +
         '<div class="snbtns"><button class="lb on" id="snclaude">שמור והעתק ל-Claude</button><button class="lb" id="snsave">שמור בלי סיכום</button><button class="linkbtn" id="sncancel">ביטול</button></div>';
     } else {
-      h += '<div class="snmsg">ההערה נשמרה ב"שלי". הבקשה הועתקה: הדבק אותה בצ\'אט של Claude, ואת השורה שהוא מחזיר הדבק כאן.</div>' +
+      h += '<div class="snmsg">ההערה נשמרה ב"שכתוב". הבקשה הועתקה: הדבק אותה בצ\'אט של Claude, ואת השורה שהוא מחזיר הדבק כאן.</div>' +
         '<textarea id="snsum" rows="2" placeholder="הדבק כאן את הסיכום של Claude">' + esc(sn.sum || "") + '</textarea>' +
         '<div class="snbtns"><button class="lb on" id="snapply">עדכן את ההערה</button><button class="linkbtn" id="sncopy">העתק שוב</button><button class="linkbtn" id="sncancel">סגור</button></div>';
     }
@@ -1636,9 +1636,8 @@
     return "סכם בשורה אחת, כהערת עבודה קצרה לתסריט, מה הבעיה בקטע הבא לפי מה שכתבתי. בלי הצעות לתיקון ובלי בלוק שינויים, רק השורה.\n\nהקטע:\n«" + (sn.full || sn.q) + "»\n\nמה מפריע לי:\n" + (sn.mine || "");
   }
   function snSave() {
-    if (!todos) todos = W.loadTodo() || [];
-    var it = { text: sn.mine || ("לעבוד על: " + sn.q), done: false, scene: "", lines: [{ bm: sn.bm, q: sn.q }] };
-    todos.push(it); sn.item = it; saveTodos();
+    var it = { text: sn.mine || ("לעבוד על: " + sn.q), mine: sn.mine || "", done: false, lines: [{ bm: sn.bm, q: sn.q }] };
+    rwLoad().push(it); sn.item = it; rwSave();
   }
   document.addEventListener("click", function (e) {
     var t = e.target.closest ? e.target : null; if (!t) return;
@@ -1659,9 +1658,40 @@
     if (t.closest("#sncopy")) { copyAndFlash(t.closest("#sncopy"), snPrompt()); return; }
     if (t.closest("#snapply")) {
       var v = (document.getElementById("snsum").value || "").trim();
-      if (v && sn.item) { sn.item.text = v + (sn.mine ? "\n(שלי: " + sn.mine + ")" : ""); saveTodos(); }
+      if (v && sn.item) { sn.item.text = v; rwSave(); }
       sn = null; snBox(); renderList(); return;
     }
+  }, true);
+
+  // ---------- שכתוב: passages marked with 📌, kept in the document
+  var rwItems = null;
+  function rwLoad() { if (!rwItems) { try { rwItems = Office.context.document.settings.get("scenePanel.rewrite") || []; } catch (e) { rwItems = []; } } return rwItems; }
+  function rwSave() { try { var st = Office.context.document.settings; st.set("scenePanel.rewrite", rwItems); st.saveAsync(); } catch (e) {} }
+  function renderRewrite(list) {
+    var arr = rwLoad(), open = arr.filter(function (t) { return !t.done; }).length;
+    var html = '<div class="chgctl"><div class="chgrow"><span class="chgstat">' + open + ' פתוחים מתוך ' + arr.length + '</span></div>' +
+      '<div class="snmsg">סמן קטע בתסריט ולחץ 📌 בשורה העליונה.</div></div>';
+    html += '<div class="chglist">' + arr.map(function (t, k) {
+      return '<div class="todoitem' + (t.done ? " done" : "") + '">' +
+        '<button class="todocheck rwcheck" data-i="' + k + '">' + (t.done ? "✓" : "") + '</button>' +
+        '<div class="todobody"><textarea class="rwta" data-i="' + k + '" rows="2">' + esc(t.text || "") + '</textarea>' +
+        (t.mine && t.mine !== t.text ? '<div class="rwmine">שלי: ' + esc(t.mine) + '</div>' : '') +
+        lnkHtml(t, "rw", k) + '</div>' +
+        '<div class="todoacts"><button class="linkbtn rwdel" data-i="' + k + '">מחק</button></div></div>';
+    }).join("") + '</div>';
+    if (!arr.length) html += '<div class="empty">עוד אין קטעים לשכתוב.</div>';
+    list.innerHTML = html;
+  }
+  document.addEventListener("click", function (e) {
+    if (view !== "rewrite" || !e.target.closest) return;
+    var c = e.target.closest(".rwcheck"), d = e.target.closest(".rwdel");
+    if (c) { var it = rwLoad()[+c.dataset.i]; it.done = !it.done; rwSave(); renderList(); e.stopPropagation(); return; }
+    if (d) { rwLoad().splice(+d.dataset.i, 1); rwSave(); renderList(); e.stopPropagation(); return; }
+  }, true);
+  document.addEventListener("change", function (e) {
+    if (!e.target.classList || !e.target.classList.contains("rwta")) return;
+    var it = rwLoad()[+e.target.dataset.i], v = e.target.value.trim();
+    if (it && v) { it.text = v; rwSave(); }
   }, true);
 
   function todoAdd() {
@@ -1757,6 +1787,7 @@
       renderNotes($("cmpN")); renderTools($("cmpT"), "השוואה חכמה"); return;
     }
     if (view === "feedback") { list.className = "view-notes"; renderFeedback(list); return; }
+    if (view === "rewrite") { list.className = "view-notes"; renderRewrite(list); return; }
     if (view === "answers") { list.className = "view-notes"; renderAnswers(list); return; }
     list.className = view === "struct" ? "view-struct" : "";
     if (!scenes.length) {
@@ -1841,10 +1872,10 @@
   }
   function render() {
     if (!selWatch && W.watchSelection) { selWatch = true; W.watchSelection(function (t) { selCache = t; }); }
-    document.body.classList.toggle("noheader", view === "notes" || view === "compare" || view === "todo" || view === "feedback" || view === "beats" || view === "chars" || view === "acts" || view === "sugs" || view === "talk");
+    document.body.classList.toggle("noheader", view === "notes" || view === "compare" || view === "todo" || view === "feedback" || view === "rewrite" || view === "beats" || view === "chars" || view === "acts" || view === "sugs" || view === "talk");
     renderBar();
     renderPlotBar();
-    var hideBars = view === "changes" || view === "tools" || view === "compare" || view === "notes" || view === "todo" || view === "feedback" || view === "answers" || view === "beats" || view === "chars" || view === "acts" || view === "sugs" || view === "talk";
+    var hideBars = view === "changes" || view === "tools" || view === "compare" || view === "notes" || view === "todo" || view === "feedback" || view === "rewrite" || view === "answers" || view === "beats" || view === "chars" || view === "acts" || view === "sugs" || view === "talk";
     $("markbar").hidden = hideBars;
     if (hideBars) $("plotbar").hidden = true;
     renderList();
@@ -2721,7 +2752,7 @@
       if (document.hidden || editing >= 0) return;
       refreshNotes();
       if (view === "changes") { refreshChanges(); return; }
-      if (view === "notes" || view === "compare" || view === "feedback" || view === "todo") return;
+      if (view === "notes" || view === "compare" || view === "feedback" || view === "rewrite" || view === "todo") return;
       refreshScenes();
     }, 3000);
     if (view === "changes") refreshChanges();
