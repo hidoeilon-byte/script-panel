@@ -1726,6 +1726,13 @@
     }).join("") + '<button class="stagepick ' + cls + '" data-i="' + k + '" data-s="">כללי</button></div>';
   }
 
+  // note text boxes grow to show the whole note, never a scrollbar
+  function fitTa(ta) { ta.style.height = "auto"; ta.style.height = (ta.scrollHeight + 2) + "px"; }
+  function fitAllTa() { var l = document.querySelectorAll("textarea.fbta, textarea.ptta, textarea.rwta"); for (var i = 0; i < l.length; i++) fitTa(l[i]); }
+  document.addEventListener("input", function (e) { if (e.target.matches && e.target.matches("textarea.fbta, textarea.ptta, textarea.rwta")) fitTa(e.target); }, true);
+  try { new MutationObserver(function () { fitAllTa(); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  window.addEventListener("resize", fitAllTa);
+
   function todoAdd() {
     var t = (todoDraft || "").trim();
     if (!t) return;
