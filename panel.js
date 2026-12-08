@@ -1512,7 +1512,7 @@
         '<button class="todocheck fbcheck" data-i="' + k + '">' + (t.done ? "✓" : "") + '</button>' +
         '<div class="todobody"><textarea class="fbta" data-i="' + k + '" rows="2">' + esc(String(t.text || "").replace(/^\s*\[[^\]]+\]\s*/, "")) + '</textarea>' +
         lnkHtml(t, "fb", k) +
-        (fbMeta === k ? '<div class="fbmeta"><input class="fbch" list="charlist" data-i="' + k + '" value="' + "" + '" placeholder="דמות, דמות">' +
+        (fbMeta === k ? '<div class="fbmeta"><input class="fbch" list="charlist" data-i="' + k + '" value="' + esc(t.ch || "") + '" placeholder="דמות, דמות">' +
         '</div>' : '') +
         '</div><div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + '<button class="linkbtn lnkadd" data-kind="fb" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ"><span class="ic">🔗</span><span class="icl">קישור</span></button>' + '<div class="fbcap" data-i="' + k + '">' + "" + '</div>' + (t.src ? '<button class="linkbtn fbsrc fbsrcgo" data-i="' + k + '" title="פתח את המסמך המקורי וסמן את המקום">📄 ' + esc(fbSrcName(t.src)) + '</button>' : '') + curBtn + '<button class="linkbtn fbcap chbtn" data-i="' + k + '"><span class="ic">👤</span>' + (t.ch ? '<span class="icl chn">' + esc(t.ch) + '</span>' : '') + '</button><button class="linkbtn fbdel" data-i="' + k + '">מחק</button>' + stageRow("fbdot", k, t) + '</div></div>';
     }).join("") + '</div>';
@@ -1607,7 +1607,7 @@
         '<div class="todobody"><textarea class="ptta" data-i="' + k + '" rows="2">' + esc(t.text) + '</textarea>' +
         (t.scene ? '<button class="linkbtn todoscene" data-i="' + k + '" title="' + esc(t.scene) + '">📍 ' + esc(todoSceneLbl(t)) + '</button>' : '') + lnkHtml(t, "todo", k) +
         (todoLinking === String(k) ? '<div class="todolink">בחר כותרת סצנה בתסריט, ואז לחץ "קשר כאן"<br><button class="lb on" id="todolinkok" data-i="' + k + '">קשר לסצנה הנוכחית</button></div>' : '') +
-        (todoMeta === k ? '<div class="fbmeta"><input class="todoch" data-i="' + k + '" value="' + "" + '" placeholder="דמות, דמות" list="charlist"></div>' : '') +
+        (todoMeta === k ? '<div class="fbmeta"><input class="todoch" data-i="' + k + '" value="' + esc(t.ch || "") + '" placeholder="דמות, דמות" list="charlist"></div>' : '') +
         '</div><div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + '<button class="fbcur todocur" data-i="' + k + '" title="שנה צבע (חלק במבנה)" style="background:' + (stageColorOf(t) || "transparent") + '"></button>' +
         '<span class="fbcap todocap" data-i="' + k + '">' + "" + '</span>' +
         (todoPick === k ? '<div class="stagepicks">' + STAGES.map(function (x) { var c = STAGE_COLORS[x]; return '<button class="stagepick todocol' + (stageColorOf(t) === c ? " on" : "") + '" data-i="' + k + '" data-s="' + x + '"><i style="background:' + c + '"></i>' + x + '</button>'; }).join("") + '</div>' : '') +
@@ -1706,7 +1706,7 @@
         '<button class="todocheck rwcheck" data-i="' + k + '">' + (t.done ? "✓" : "") + '</button>' +
         '<div class="todobody"><textarea class="rwta" data-i="' + k + '" rows="' + Math.max(2, Math.ceil(String(t.text || "").length / 38)) + '">' + esc(t.text || "") + '</textarea>' +
         lnkHtml(t, "rw", k) +
-        (rwMeta === k ? '<div class="fbmeta"><input class="rwch" list="charlist" data-i="' + k + '" value="' + "" + '" placeholder="דמות, דמות"></div>' : '') + '</div>' +
+        (rwMeta === k ? '<div class="fbmeta"><input class="rwch" list="charlist" data-i="' + k + '" value="' + esc(t.ch || "") + '" placeholder="דמות, דמות"></div>' : '') + '</div>' +
         '<div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') +
         '<div class="fbcap">' + "" + '</div><button class="linkbtn rwchbtn chbtn" data-i="' + k + '"><span class="ic">👤</span>' + (t.ch ? '<span class="icl chn">' + esc(t.ch) + '</span>' : '') + '</button><button class="linkbtn rwdel" data-i="' + k + '">מחק</button>' + stageRow("rwcol", k, t) + '</div></div>';
     }).join("") + '</div>';
