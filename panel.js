@@ -1420,7 +1420,7 @@
     var stOpts = [""].concat(STAGES, ["לא שויך"]);
     return '<div class="fltbar">' +
       '<select id="fltch"><option value="">כל הדמויות</option>' + (charNames || []).map(function (n) { return '<option value="' + esc(n) + '"' + (flt.ch === n ? " selected" : "") + '>' + esc(n) + '</option>'; }).join("") + '</select>' +
-      '<select id="fltst"><option value="">כל השלבים</option>' + STAGES.concat(["לא שויך"]).map(function (x) { return '<option value="' + esc(x) + '"' + (flt.st === x ? " selected" : "") + '>' + esc(x) + '</option>'; }).join("") + '</select>' +
+      '<select id="fltst"><option value="">כל השלבים</option>' + STAGES.concat(["לא שויך"]).map(function (x) { return '<option value="' + esc(x) + '"' + (flt.st === x ? " selected" : "") + '>' + esc(x === "לא שויך" ? "כללי" : x) + '</option>'; }).join("") + '</select>' +
       (isFb ? fbSrcSelect() : '') +
       '</div>';
   }
@@ -1723,7 +1723,7 @@
     return '<div class="stagerow"><span class="lbl">שלב:</span>' + STAGES.map(function (x) {
       var c = STAGE_COLORS[x];
       return '<button class="stagepick ' + cls + (cur === c ? " on" : "") + '" data-i="' + k + '" data-s="' + x + '"><i style="background:' + c + '"></i>' + x + '</button>';
-    }).join("") + '<button class="stagepick ' + cls + '" data-i="' + k + '" data-s="">ללא</button></div>';
+    }).join("") + '<button class="stagepick ' + cls + '" data-i="' + k + '" data-s="">כללי</button></div>';
   }
 
   function todoAdd() {
