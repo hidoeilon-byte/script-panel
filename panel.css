@@ -532,7 +532,7 @@ body.noheader #styles, body.noheader .status, body.noheader #locbox { display: n
 #selnotebox textarea { background: var(--bg); color: var(--ink); border: 1px solid var(--accent); border-radius: 5px; padding: 4px; }
 .snq { color: #1f2937; }
 /* tidy notes: actions hidden behind ⋯ */
-.todoitem:not(.open) .askicon,
+
 .todoitem:not(.open) .lnkadd,
 .todoitem:not(.open) .todolinkbtn,
 .todoitem:not(.open) .fbdel,

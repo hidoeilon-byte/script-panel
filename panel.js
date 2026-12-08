@@ -1702,6 +1702,7 @@
       if (flt.st && (stNorm(t.pt) || "לא שויך") !== flt.st) return "";
       var col = stageColorOf(t);
       return '<div class="todoitem' + (t.done ? " done" : "") + '"' + (col ? ' style="border-inline-start:6px solid ' + col + '"' : "") + '>' +
+        '<button class="askicon askclaude-rw" data-i="' + k + '" title="העתק שאלה ל-Claude">✳</button>' +
         '<button class="todocheck rwcheck" data-i="' + k + '">' + (t.done ? "✓" : "") + '</button>' +
         '<div class="todobody"><textarea class="rwta" data-i="' + k + '" rows="' + Math.max(2, Math.ceil(String(t.text || "").length / 38)) + '">' + esc(t.text || "") + '</textarea>' +
         lnkHtml(t, "rw", k) + '</div>' +
@@ -1713,7 +1714,13 @@
   }
   document.addEventListener("click", function (e) {
     if (view !== "rewrite" || !e.target.closest) return;
-    var c = e.target.closest(".rwcheck"), d = e.target.closest(".rwdel"), sc = e.target.closest(".fbscene");
+    var c = e.target.closest(".rwcheck"), d = e.target.closest(".rwdel"), sc = e.target.closest(".fbscene"), aq = e.target.closest(".askclaude-rw");
+    if (aq) {
+      var rt = rwLoad()[+aq.dataset.i];
+      copyAndFlash(aq, "קטע בתסריט שאני רוצה לשכתב:\n«" + ((rt.lines && rt.lines[0] && rt.lines[0].q) || "") + "»" + (rt.sn ? "\nסצנה " + rt.sn : "") + (rt.ch ? "\nדמות: " + rt.ch : "") +
+        "\nמה מפריע: " + (rt.text || "") + "\n\nעזור לי לחשוב על זה. אם צריך תיקון בתסריט, כתוב אותו בפורמט ההצעה הרגיל. אל תשנה את המסמך.");
+      e.stopPropagation(); return;
+    }
     if (sc) { W.goToScene(+sc.dataset.sn - 1).catch(showErr); e.stopPropagation(); return; }
     if (c) { var it = rwLoad()[+c.dataset.i]; it.done = !it.done; rwSave(); renderList(); e.stopPropagation(); return; }
     if (d) { rwLoad().splice(+d.dataset.i, 1); rwSave(); renderList(); e.stopPropagation(); return; }
