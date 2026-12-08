@@ -1420,15 +1420,22 @@
     var stOpts = [""].concat(STAGES, ["לא שויך"]);
     return '<div class="fltbar">' +
       '<select id="fltch"><option value="">כל הדמויות</option>' + (charNames || []).map(function (n) { return '<option value="' + esc(n) + '"' + (flt.ch === n ? " selected" : "") + '>' + esc(n) + '</option>'; }).join("") + '</select>' +
-      '<select id="fltst"><option value="">כל השלבים</option>' + STAGES.concat(["לא שויך"]).map(function (x) { return '<option value="' + esc(x) + '"' + (flt.st === x ? " selected" : "") + '>' + esc(x === "לא שויך" ? "כללי" : x) + '</option>'; }).join("") + '</select>' +
       (isFb ? fbSrcSelect() : '') +
       '</div>' + miniLegend();
   }
   function miniLegend() {
-    return '<div class="minileg">' + STAGES.map(function (x) {
-      return '<span><i style="background:' + STAGE_COLORS[x] + '"></i>' + esc(x) + '</span>';
+    return '<div class="minileg">' + STAGES.concat(["לא שויך"]).map(function (x) {
+      var c = STAGE_COLORS[x] || "transparent";
+      return '<button class="mlg' + (flt.st === x ? " on" : "") + (flt.st && flt.st !== x ? " dim" : "") + '" data-s="' + esc(x) + '" title="הצג רק ' + esc(x === "לא שויך" ? "כללי" : x) + '"><i style="background:' + c + (x === "לא שויך" ? ";border:1px solid #94a3b8" : "") + '"></i>' + esc(x === "לא שויך" ? "כללי" : x) + '</button>';
     }).join("") + '</div>';
   }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".mlg");
+    if (!b) return;
+    e.stopPropagation();
+    flt.st = flt.st === b.dataset.s ? "" : b.dataset.s;
+    renderList();
+  }, true);
 
   // ---------- תשובות: answers from Claude kept in the document, to come back to later
   var ansItems = null, ansOpen = -1, ansTitle = "", ansBody = "";
@@ -1688,6 +1695,7 @@
     var html = '<div class="chgctl"><div class="chgrow"><span class="chgstat">' + open + ' פתוחים מתוך ' + arr.length + '</span></div>' +
       '<div class="snmsg">סמן קטע בתסריט ולחץ 📌 בשורה העליונה.</div></div>' + miniLegend();
     html += '<div class="chglist">' + arr.map(function (t, k) {
+      if (flt.st && (stNorm(t.pt) || "לא שויך") !== flt.st) return "";
       var col = stageColorOf(t);
       return '<div class="todoitem' + (t.done ? " done" : "") + '"' + (col ? ' style="border-inline-start:6px solid ' + col + '"' : "") + '>' +
         '<button class="todocheck rwcheck" data-i="' + k + '">' + (t.done ? "✓" : "") + '</button>' +

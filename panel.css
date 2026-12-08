@@ -558,3 +558,7 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 .minileg { display: flex; justify-content: space-between; gap: 2px; margin: 6px 2px 8px; }
 .minileg span { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; opacity: .8; flex: 1; text-align: center; }
 .minileg i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+.minileg .mlg { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; flex: 1; background: transparent; border: 0; color: var(--ink); cursor: pointer; padding: 2px 0; border-radius: 6px; opacity: .85; }
+.minileg .mlg i { width: 12px; height: 12px; border-radius: 50%; display: block; box-sizing: border-box; }
+.minileg .mlg.on { opacity: 1; font-weight: 700; background: rgba(127,127,127,.15); }
+.minileg .mlg.dim { opacity: .35; }
