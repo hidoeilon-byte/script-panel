@@ -547,3 +547,10 @@ body.noheader #styles, body.noheader .status, body.noheader #locbox { display: n
 .fbcap:empty { display: none; }
 .fltbar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .fltbar select { max-width: 32%; }
+.todoitem .fbcur { display: none !important; }
+.stagerow { display: none; flex: 1 1 100%; flex-wrap: wrap; gap: 4px; align-items: center; order: 100 !important; }
+.todoitem.open .stagerow { display: flex; }
+.stagerow .lbl { font-size: 11px; opacity: .7; }
+.stagerow .stagepick { font-size: 11px; display: inline-flex; align-items: center; gap: 3px; border: 1px solid transparent; border-radius: 10px; padding: 1px 6px; background: transparent; color: var(--ink); cursor: pointer; }
+.stagerow .stagepick.on { border-color: var(--accent); }
+.stagerow .stagepick i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }

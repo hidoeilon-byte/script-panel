@@ -1502,7 +1502,7 @@
         lnkHtml(t, "fb", k) +
         (fbMeta === k ? '<div class="fbmeta"><input class="fbch" list="charlist" data-i="' + k + '" value="' + esc(t.ch || "") + '" placeholder="דמות, דמות">' +
         '</div>' : '') +
-        '</div><div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + '<button class="linkbtn lnkadd" data-kind="fb" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ">🔗 קשר למסומן</button>' + '<div class="fbcap" data-i="' + k + '">' + esc([t.ch, (t.pt || fltStageOf(t))].filter(Boolean).join(" · ")) + '</div>' + (t.src ? '<button class="linkbtn fbsrc fbsrcgo" data-i="' + k + '" title="פתח את המסמך המקורי וסמן את המקום">📄 ' + esc(fbSrcName(t.src)) + '</button>' : '') + curBtn + '<div class="fbdots">' + dots + '</div><button class="linkbtn fbdel" data-i="' + k + '">מחק</button></div></div>';
+        '</div><div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + '<button class="linkbtn lnkadd" data-kind="fb" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ">🔗 קשר למסומן</button>' + '<div class="fbcap" data-i="' + k + '">' + esc([t.ch, (t.pt || fltStageOf(t))].filter(Boolean).join(" · ")) + '</div>' + (t.src ? '<button class="linkbtn fbsrc fbsrcgo" data-i="' + k + '" title="פתח את המסמך המקורי וסמן את המקום">📄 ' + esc(fbSrcName(t.src)) + '</button>' : '') + curBtn + '<button class="linkbtn fbdel" data-i="' + k + '">מחק</button>' + stageRow("fbdot", k, t) + '</div></div>';
     }).join("") + '</div>';
     if (!fbItems.length) html += '<div class="empty">עוד אין פריטים מהשיחה עם המרצה.</div>';
     list.innerHTML = html;
@@ -1596,7 +1596,7 @@
         '<span class="fbcap todocap" data-i="' + k + '">' + esc([t.ch, stNorm(t.pt)].filter(Boolean).join(" · ")) + '</span>' +
         (todoPick === k ? '<div class="stagepicks">' + STAGES.map(function (x) { var c = STAGE_COLORS[x]; return '<button class="stagepick todocol' + (stageColorOf(t) === c ? " on" : "") + '" data-i="' + k + '" data-s="' + x + '"><i style="background:' + c + '"></i>' + x + '</button>'; }).join("") + '</div>' : '') +
         '<button class="askicon askclaude-todo" data-i="' + k + '" title="שלח ל-Claude">✳</button><button class="linkbtn todolinkbtn" data-i="' + k + '">קשר לסצנה</button><button class="linkbtn lnkadd" data-kind="todo" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ">🔗 קשר למסומן</button>' +
-        '<button class="linkbtn tododel" data-i="' + k + '">מחק</button></div></div>';
+        '<button class="linkbtn tododel" data-i="' + k + '">מחק</button>' + stageRow("todocol", k, t) + '</div></div>';
     }).join("") + '</div>';
     if (!todos.length) html += '<div class="empty">אין עדיין פריטים. כתוב כאן מחשבה, והיא תישאר במסמך.</div>';
     var sy = list.scrollTop;
@@ -1689,7 +1689,7 @@
         '<div class="todobody"><textarea class="rwta" data-i="' + k + '" rows="' + Math.max(2, Math.ceil(String(t.text || "").length / 38)) + '">' + esc(t.text || "") + '</textarea>' +
         lnkHtml(t, "rw", k) + '</div>' +
         '<div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') +
-        '<div class="fbcap">' + esc([t.ch, t.pt].filter(Boolean).join(" · ")) + '</div><button class="linkbtn rwdel" data-i="' + k + '">מחק</button></div></div>';
+        '<div class="fbcap">' + esc([t.ch, t.pt].filter(Boolean).join(" · ")) + '</div><button class="linkbtn rwdel" data-i="' + k + '">מחק</button>' + stageRow("rwcol", k, t) + '</div></div>';
     }).join("") + '</div>';
     if (!arr.length) html += '<div class="empty">עוד אין קטעים לשכתוב.</div>';
     list.innerHTML = html;
@@ -1700,6 +1700,8 @@
     if (sc) { W.goToScene(+sc.dataset.sn - 1).catch(showErr); e.stopPropagation(); return; }
     if (c) { var it = rwLoad()[+c.dataset.i]; it.done = !it.done; rwSave(); renderList(); e.stopPropagation(); return; }
     if (d) { rwLoad().splice(+d.dataset.i, 1); rwSave(); renderList(); e.stopPropagation(); return; }
+    var rc = e.target.closest(".rwcol");
+    if (rc) { rwLoad()[+rc.dataset.i].pt = rc.dataset.s || ""; rwSave(); renderList(); e.stopPropagation(); return; }
   }, true);
   document.addEventListener("change", function (e) {
     if (!e.target.classList || !e.target.classList.contains("rwta")) return;
@@ -1714,6 +1716,15 @@
     e.stopPropagation();
     var it = m.closest(".todoitem"); if (it) it.classList.toggle("open");
   }, true);
+
+  // the stage (colour) choice, inside the ⋯ menu of each note
+  function stageRow(cls, k, t) {
+    var cur = stageColorOf(t);
+    return '<div class="stagerow"><span class="lbl">שלב:</span>' + STAGES.map(function (x) {
+      var c = STAGE_COLORS[x];
+      return '<button class="stagepick ' + cls + (cur === c ? " on" : "") + '" data-i="' + k + '" data-s="' + x + '"><i style="background:' + c + '"></i>' + x + '</button>';
+    }).join("") + '<button class="stagepick ' + cls + '" data-i="' + k + '" data-s="">ללא</button></div>';
+  }
 
   function todoAdd() {
     var t = (todoDraft || "").trim();
