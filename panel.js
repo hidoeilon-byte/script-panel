@@ -1762,7 +1762,13 @@
     var d = e.target.closest && e.target.closest(".stagedot");
     if (!d) return;
     e.stopPropagation();
-    d.parentNode.classList.toggle("pick");
+    var w = d.parentNode;
+    w.classList.toggle("pick");
+    w.classList.remove("down");
+    if (w.classList.contains("pick")) {
+      var l = w.querySelector(".stagelist");
+      if (l && l.getBoundingClientRect().top < 4) w.classList.add("down");
+    }
   }, true);
 
   // note text boxes grow to show the whole note, never a scrollbar

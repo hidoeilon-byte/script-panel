@@ -615,3 +615,4 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 .todoitem .trash:hover { opacity: 1; }
 /* the colour strip is a narrow column straight above the dot, so it never runs off the side */
 .stagewrap .stagelist { flex-direction: column !important; inset-inline-start: auto !important; inset-inline-end: auto !important; left: 50% !important; right: auto !important; transform: translateX(-50%); bottom: 22px !important; padding: 5px 3px !important; }
+.stagewrap.down .stagelist { bottom: auto !important; top: 22px !important; }
