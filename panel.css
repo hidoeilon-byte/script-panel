@@ -578,3 +578,10 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 .stagelist .stagepick i.none { border: 1px solid #94a3b8; }
 .todoitem:not(.open) .chbtn { display: none !important; }
 .todoitem .chbtn:empty { display: inline; }
+/* everything in the note's row is always visible: no ⋯ menu */
+.todoitem:not(.open) .lnkadd, .todoitem:not(.open) .todolinkbtn, .todoitem:not(.open) .fbdel,
+.todoitem:not(.open) .tododel, .todoitem:not(.open) .rwdel, .todoitem:not(.open) .lnkdel,
+.todoitem:not(.open) .chbtn { display: inline-flex !important; }
+.todoitem .stagewrap { display: inline-flex !important; }
+.itmore { display: none !important; }
+.todoitem.open .todoacts { background: transparent; padding: 0; }
