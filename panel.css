@@ -531,3 +531,19 @@ body.noheader #styles, body.noheader .status, body.noheader #locbox { display: n
 #selnotebox { background: var(--bg); color: var(--ink); }
 #selnotebox textarea { background: var(--bg); color: var(--ink); border: 1px solid var(--accent); border-radius: 5px; padding: 4px; }
 .snq { color: #1f2937; }
+/* tidy notes: actions hidden behind ⋯ */
+.todoitem:not(.open) .askicon,
+.todoitem:not(.open) .lnkadd,
+.todoitem:not(.open) .todolinkbtn,
+.todoitem:not(.open) .fbdel,
+.todoitem:not(.open) .tododel,
+.todoitem:not(.open) .rwdel,
+.todoitem:not(.open) .lnkdel { display: none !important; }
+.todoitem .todoacts { gap: 6px; font-size: 11px; }
+.todoitem .todoacts .linkbtn { font-size: 11px; }
+.itmore { order: 99 !important; margin-inline-start: auto; background: transparent; border: 0; color: var(--ink); opacity: .55; font-size: 15px; cursor: pointer; padding: 0 4px; line-height: 1; }
+.itmore:hover, .todoitem.open .itmore { opacity: 1; }
+.todoitem.open .todoacts { background: rgba(127,127,127,.08); border-radius: 5px; padding: 3px; }
+.fbcap:empty { display: none; }
+.fltbar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.fltbar select { max-width: 32%; }
