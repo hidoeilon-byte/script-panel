@@ -1382,6 +1382,7 @@
   function fltOk(t, isFb) {
     if (flt.c) { var cc = fltColorOf(t, isFb) || "none"; if (cc !== flt.c) return false; }
     if (flt.cat && isFb && fbCatName(t) !== flt.cat) return false;
+    if (isFb && flt.src && t.src !== flt.src) return false;
     if (flt.ch) { var chOk = t.ch ? t.ch.split(",").map(function (x) { return x.trim(); }).indexOf(flt.ch) >= 0 : (t.text || "").indexOf(flt.ch) >= 0; if (!chOk) return false; }
     if (flt.st) { var ss = t.pt ? stNorm(t.pt) : (fltStageOf(t) || "לא שויך"); if (ss !== flt.st) return false; }
     return true;
@@ -1418,6 +1419,7 @@
     var stOpts = [""].concat(STAGES, ["לא שויך"]);
     return '<div class="fltbar">' +
       '<select id="fltch"><option value="">כל הדמויות</option>' + (charNames || []).map(function (n) { return '<option value="' + esc(n) + '"' + (flt.ch === n ? " selected" : "") + '>' + esc(n) + '</option>'; }).join("") + '</select>' +
+      (isFb ? fbSrcSelect() : '') +
       '</div>';
   }
 
@@ -1481,13 +1483,11 @@
       '<textarea id="fbpaste" rows="4" placeholder="הדבק כאן את הרשימה, שורה לכל פריט. למשל: [לשנות] …">' + esc(fbPaste) + '</textarea>' +
       '<button class="lb on" id="fbpasteok">הוסף לרשימה</button> <span class="chgstat" id="fbres"></span></div></details>' +
       '<div class="chgctl"><div class="chgrow"><span class="chgstat">' + open + ' פתוחים מתוך ' + fbItems.length + '</span></div></div>';
-    html += fbSrcBar();
     html += fltBar(true);
     html += legendHtml();
     html += '<datalist id="charlist">' + (charNames || []).map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") + '</datalist>';
     html += '<div class="chglist">' + fbItems.map(function (t, k) {
       if (!fltOk(t, true)) return "";
-      if (fbSrcSel && t.src !== fbSrcSel) return "";
       var cols = STAGES.map(function (x) { return STAGE_COLORS[x]; });
       var curc = stageColorOf(t);
       var catNow = fbCatName(t);
@@ -1501,7 +1501,7 @@
         lnkHtml(t, "fb", k) +
         (fbMeta === k ? '<div class="fbmeta"><input class="fbch" list="charlist" data-i="' + k + '" value="' + esc(t.ch || "") + '" placeholder="דמות, דמות">' +
         '</div>' : '') +
-        '</div><div class="todoacts">' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + '<button class="linkbtn lnkadd" data-kind="fb" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ">🔗 קשר למסומן</button>' + '<div class="fbcap" data-i="' + k + '">' + esc([t.ch, (t.pt || fltStageOf(t))].filter(Boolean).join(" · ")) + '</div>' + (t.src && !fbSrcSel ? '<div class="fbsrc" title="מקור ההערה">📄 ' + esc(t.src) + '</div>' : '') + curBtn + '<div class="fbdots">' + dots + '</div><button class="linkbtn fbdel" data-i="' + k + '">מחק</button></div></div>';
+        '</div><div class="todoacts">' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + '<button class="linkbtn lnkadd" data-kind="fb" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ">🔗 קשר למסומן</button>' + '<div class="fbcap" data-i="' + k + '">' + esc([t.ch, (t.pt || fltStageOf(t))].filter(Boolean).join(" · ")) + '</div>' + (t.src ? '<button class="linkbtn fbsrc fbsrcgo" data-i="' + k + '" title="פתח את המסמך המקורי וסמן את המקום">📄 ' + esc(fbSrcName(t.src)) + '</button>' : '') + curBtn + '<div class="fbdots">' + dots + '</div><button class="linkbtn fbdel" data-i="' + k + '">מחק</button></div></div>';
     }).join("") + '</div>';
     if (!fbItems.length) html += '<div class="empty">עוד אין פריטים מהשיחה עם המרצה.</div>';
     list.innerHTML = html;
@@ -1509,7 +1509,7 @@
   function saveFeedback() { W.saveFeedback(fbItems); }
   // ---------- feedback grouped by source file: a tab per source, names can be changed
   var FB_OLD_SRC = "סינופסיס 32 - שיחה עם המרצה";
-  var fbSrcSel = localStorage.getItem("fbsrc") || "", fbSrcRen = false;
+  var fbSrcRen = false; flt.src = localStorage.getItem("fbsrc") || "";
   function fbSrcNames() { try { return Office.context.document.settings.get("scenePanel.fbSrcNames") || {}; } catch (e) { return {}; } }
   function fbSrcName(src) { var m = fbSrcNames(); return m[src] || (src === FB_OLD_SRC ? "שיחה עם המרצה" : src); }
   function fbLegacySrc() {
@@ -1517,27 +1517,30 @@
     fbItems.forEach(function (t) { if (!t.src) { t.src = FB_OLD_SRC; n++; } });
     if (n) saveFeedback();
   }
-  function fbSrcBar() {
-    var cnt = {}, order = [];
-    fbItems.forEach(function (t) { var k = t.src || ""; if (!(k in cnt)) { cnt[k] = 0; order.push(k); } if (!t.done) cnt[k]++; });
-    if (fbSrcSel && !(fbSrcSel in cnt)) fbSrcSel = "";
-    var h = '<div class="fbsrcbar"><button class="fbsrcchip' + (!fbSrcSel ? " on" : "") + '" data-src="">הכל</button>' +
-      order.map(function (k) {
-        return '<button class="fbsrcchip' + (fbSrcSel === k ? " on" : "") + '" data-src="' + esc(k) + '" title="' + esc(k) + '">' + esc(fbSrcName(k)) + ' <span class="fbsrcn">' + cnt[k] + '</span></button>';
-      }).join("");
-    if (fbSrcSel) h += '<button class="linkbtn" id="fbsrcren" title="שנה את שם הלשונית">✏️ שנה שם</button>';
-    h += '</div>';
-    if (fbSrcSel && fbSrcRen) h += '<div class="fbsrcren"><input id="fbsrcname" value="' + esc(fbSrcName(fbSrcSel)) + '"><button class="lb on" id="fbsrcok">שמור</button><button class="linkbtn" id="fbsrccancel">ביטול</button></div>';
+  function fbSrcSelect() {
+    var order = [];
+    (fbItems || []).forEach(function (t) { if (t.src && order.indexOf(t.src) < 0) order.push(t.src); });
+    if (flt.src && order.indexOf(flt.src) < 0) flt.src = "";
+    var h = '<select id="fltsrc"><option value="">כל המסמכים</option>' + order.map(function (k) {
+      return '<option value="' + esc(k) + '"' + (flt.src === k ? " selected" : "") + '>' + esc(fbSrcName(k)) + '</option>';
+    }).join("") + '</select>';
+    if (flt.src) h += ' <button class="linkbtn" id="fbsrcren" title="שנה את השם של המסמך ברשימה">✏️</button>';
+    if (flt.src && fbSrcRen) h += '<div class="fbsrcren"><input id="fbsrcname" value="' + esc(fbSrcName(flt.src)) + '"><button class="lb on" id="fbsrcok">שמור</button><button class="linkbtn" id="fbsrccancel">ביטול</button></div>';
     return h;
   }
   document.addEventListener("click", function (e) {
-    var ch = e.target.closest && e.target.closest(".fbsrcchip");
-    if (ch) { fbSrcSel = ch.dataset.src || ""; fbSrcRen = false; localStorage.setItem("fbsrc", fbSrcSel); renderList(); return; }
+    var go = e.target.closest && e.target.closest(".fbsrcgo");
+    if (go) {
+      var it = fbItems && fbItems[+go.dataset.i]; if (!it) return;
+      var SEP = "\u00a7\u00a7";
+      W.sendRequest("fbsrc", (it.src || "") + SEP + String(it.q || "").slice(0, 240) + SEP + String(it.text || "").slice(0, 400)).catch(showErr);
+      return;
+    }
     if (e.target.closest && e.target.closest("#fbsrcren")) { fbSrcRen = true; renderList(); var inp = document.getElementById("fbsrcname"); if (inp) { inp.focus(); inp.select(); } return; }
     if (e.target.closest && e.target.closest("#fbsrccancel")) { fbSrcRen = false; renderList(); return; }
     if (e.target.closest && e.target.closest("#fbsrcok")) {
       var v = (document.getElementById("fbsrcname").value || "").trim();
-      try { var st = Office.context.document.settings, m = st.get("scenePanel.fbSrcNames") || {}; if (v) m[fbSrcSel] = v; else delete m[fbSrcSel]; st.set("scenePanel.fbSrcNames", m); st.saveAsync(); } catch (err) {}
+      try { var st = Office.context.document.settings, m = st.get("scenePanel.fbSrcNames") || {}; if (v) m[flt.src] = v; else delete m[flt.src]; st.set("scenePanel.fbSrcNames", m); st.saveAsync(); } catch (err) {}
       fbSrcRen = false; renderList(); return;
     }
   }, true);
@@ -1977,6 +1980,7 @@
       sumEdit = -1; renderList();
     });
   list.addEventListener("change", function (e) {
+      if (e.target.id === "fltsrc") { flt.src = e.target.value; fbSrcRen = false; localStorage.setItem("fbsrc", flt.src); renderList(); return; }
       if (e.target.id === "fltch" || e.target.id === "fltst") {
         flt[e.target.id === "fltch" ? "ch" : "st"] = e.target.value;
         renderList(); return;
@@ -2098,14 +2102,16 @@
             if (srcm) { fsrc = srcm[1].replace(/\.$/, "").trim(); return; }
             var sm = t.match(/סצנ(?:ה|ות)\s*(\d+)/);
             var sn = sm ? +sm[1] : 0;
-            var chm = t.match(/דמות:\s*([^|]+)/), ptm = t.match(/חלק:\s*([^|]+)/);
+            var chm = t.match(/דמות:\s*([^|]+)/), ptm = t.match(/חלק:\s*([^|]+)/), qm = t.match(/ציטוט:\s*([^|]+)/);
+            var qq = qm ? qm[1].trim().replace(/^["”“']+|["”“']+$/g, "") : "";
+            t = t.replace(/\|?\s*ציטוט:[^|]*/g, "").trim();
             var ch = chm ? chm[1].trim() : "", pt = ptm ? ptm[1].trim() : "";
             var clean = sm ? t.replace(/^סצנ(?:ה|ות)[^:\[]*:\s*/, "").trim() : t;
             clean = clean.replace(/\|?\s*דמות:[^|]*/g, "").replace(/\|?\s*חלק:[^|]*/g, "").trim();
             var catm = (clean || t).match(/\[([^\]]+)\]/);
             var cat = catm ? catm[1].trim() : "";
             var body = (clean || t).replace(/\[[^\]]+\]\s*/, "").trim();
-            fbItems.push({ text: body || clean || t, done: false, sn: sn, cat: cat, ch: ch, pt: STAGES.indexOf(stNorm(pt)) >= 0 ? stNorm(pt) : "", src: fsrc }); fn++;
+            fbItems.push({ text: body || clean || t, done: false, sn: sn, cat: cat, ch: ch, pt: STAGES.indexOf(stNorm(pt)) >= 0 ? stNorm(pt) : "", src: fsrc, q: qq }); fn++;
           });
           fbPaste = "";
           if (fn) saveFeedback();
