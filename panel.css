@@ -598,3 +598,5 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 .stagewrap .stagelist { position: static !important; box-shadow: none; flex-direction: row !important; flex-wrap: wrap; gap: 4px; margin-top: 6px; width: 100%; box-sizing: border-box; }
 .stagelist .stagepick { flex: 0 0 auto; }
 .stagelist .stagepick i { width: 10px !important; height: 10px !important; min-width: 10px; flex-shrink: 0; border-radius: 50%; display: inline-block !important; }
+.stagelist .stagepick.fbdot, .stagelist .stagepick { width: auto !important; height: auto !important; border-radius: 10px !important; border: 1px solid transparent !important; }
+.stagelist .stagepick.on { border-color: var(--accent) !important; }
