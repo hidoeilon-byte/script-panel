@@ -1819,10 +1819,22 @@
   }, true);
 
   // ---------- דימויים: ask Claude for a full analysis of one image / motif across the film, keep the answers
-  var mtItems = null, mtName = "", mtBody = "", mtOpen = -1, mtAsked = "";
+  var mtItems = null, mtName = "", mtBody = "", mtOpen = -1, mtAsked = "", mtEnt = -1;
   function mtLoad() { if (!mtItems) { try { mtItems = Office.context.document.settings.get("scenePanel.motifs") || []; } catch (e) { mtItems = []; } } return mtItems; }
   function mtSave() { try { var st = Office.context.document.settings; st.set("scenePanel.motifs", mtItems); st.saveAsync(); } catch (e) {} }
   function mtPrompt(name) {
+    var m = null; mtLoad().forEach(function (x) { if (x.name === name) m = x; });
+    var last = m && m.hist && m.hist.length ? m.hist[m.hist.length - 1] : null;
+    if (last) {
+      return "ניתוח דימוי, מעקב: «" + name + "»\n" +
+        "זה הניתוח הקודם שלך מתאריך " + last.d + ":\n<<<\n" + String(last.body).slice(0, 3500) + "\n>>>\n\n" +
+        "עבור שוב על כל התסריט הפתוח, כפי שהוא עכשיו, וכתוב:\n" +
+        "1. מה השתנה בדימוי מאז הניתוח הקודם: הופעות שנוספו, ירדו או השתנו (לפי סצנות).\n" +
+        "2. מה השתפר ומה נחלש.\n" +
+        "3. לאן כדאי להתקדם: 2–4 כיוונים מעשיים, בלי לכתוב טקסט לתסריט.\n" +
+        "4. תמונת מצב קצרה: איפה הדימוי עומד עכשיו לאורך המבנה.\n" +
+        "בשורה הראשונה כתוב רק אימוג'י אחד שמייצג את הדימוי. אחר כך כתוב בעברית, בכותרות קצרות. אל תשנה את המסמך ובלי בלוק שינויים.";
+    }
     return "ניתוח דימוי: «" + name + "»\n" +
       "עבור על כל התסריט הפתוח ותן לי ניתוח מלא של הדימוי הזה לאורך כל הסרט:\n" +
       "1. כל ההופעות שלו, לפי הסדר: סצנה N, מה קורה איתו ומי מעורב.\n" +
@@ -1839,7 +1851,10 @@
   function mtGuess(n) { for (var i = 0; i < MT_GUESS.length; i++) if (MT_GUESS[i][0].test(n)) return MT_GUESS[i][1]; return "✨"; }
   function renderMotifs(list) {
     var arr = mtLoad(), fix = false;
-    arr.forEach(function (m) { if (!m.ic) { m.ic = mtGuess(m.name); fix = true; } });
+    arr.forEach(function (m) {
+      if (!m.ic) { m.ic = mtGuess(m.name); fix = true; }
+      if (!m.hist) { m.hist = m.body ? [{ d: m.d || "", body: m.body }] : []; delete m.body; fix = true; }
+    });
     if (fix) mtSave();
     var html = '<div class="mtbox"><div class="mtrow"><input id="mtname" type="text" placeholder="דימוי: הפתק, האור, העוגיות…" value="' + esc(mtName) + '">' +
       '<button class="lb on" id="mtask">העתק שאלה ל-Claude</button></div>' +
@@ -1851,9 +1866,14 @@
       return '<div class="todoitem mtcard">' +
         '<button class="mtic" data-i="' + k + '" title="החלף אייקון">' + esc(m.ic || "✨") + '</button>' +
         '<div class="todobody"><button class="mttitle" data-i="' + k + '">' + (mtOpen === k ? "▾ " : "▸ ") + esc(m.name) + '</button>' +
-        (mtOpen === k ? '<div class="mtanal">' + esc(m.body || "") + '</div>' : '') + '</div>' +
-        '<div class="todoacts"><button class="askicon mtre" data-i="' + k + '" title="העתק שוב את השאלה, לניתוח מעודכן">✳</button>' +
-        '<span class="mtdate">' + esc(m.d || "") + '</span><button class="linkbtn mtdel trash" data-i="' + k + '" title="מחק">🗑</button></div></div>';
+        '<span class="mtcount">' + (m.hist.length > 1 ? m.hist.length + " ניתוחים" : "") + '</span>' +
+        (mtOpen === k ? m.hist.slice().reverse().map(function (h, rj) {
+          var j = m.hist.length - 1 - rj, open = mtEnt === -1 ? rj === 0 : mtEnt === j;
+          return '<div class="mtent' + (open ? " on" : "") + '"><button class="mtenth" data-i="' + k + '" data-j="' + j + '">' + (open ? "▾ " : "▸ ") + esc(h.d || "") + (rj === 0 ? " · אחרון" : "") + (j === 0 ? " · ראשון" : "") + '</button>' +
+            (open ? '<div class="mtanal">' + esc(h.body || "") + '</div>' : '') + '</div>';
+        }).join("") : '') + '</div>' +
+        '<div class="todoacts"><button class="askicon mtre" data-i="' + k + '" title="שאל שוב: מה השתנה מאז הניתוח הקודם ולאן להתקדם">✳</button>' +
+        '<span class="mtdate">' + esc((m.hist[m.hist.length - 1] || {}).d || "") + '</span><button class="linkbtn mtdel trash" data-i="' + k + '" title="מחק">🗑</button></div></div>';
     }).join("") + '</div>';
     if (!arr.length) html += '<div class="empty">עוד אין ניתוחי דימויים. כתוב דימוי למעלה ולחץ "העתק שאלה".</div>';
     list.innerHTML = html;
@@ -1877,10 +1897,12 @@
       var ex = -1; arr.forEach(function (m, i) { if (m.name === mtAsked) ex = i; });
       var em = mtEmoji(b);
       if (em) b = b.replace(/^\s*\S+\s*\n?/, "").trim();
-      if (ex >= 0) { arr[ex].body = b; arr[ex].d = ds; if (em) arr[ex].ic = em; mtOpen = ex; } else { arr.push({ name: mtAsked, body: b, d: ds, ic: em || mtGuess(mtAsked) }); mtOpen = arr.length - 1; }
+      if (ex >= 0) { arr[ex].hist.push({ d: ds, body: b }); if (em) arr[ex].ic = em; mtOpen = ex; } else { arr.push({ name: mtAsked, hist: [{ d: ds, body: b }], ic: em || mtGuess(mtAsked) }); mtOpen = arr.length - 1; }
+      mtEnt = -1;
       mtSave(); mtAsked = ""; mtBody = ""; mtName = ""; renderList(); return;
     }
-    var ti = t.closest(".mttitle"); if (ti) { mtOpen = mtOpen === +ti.dataset.i ? -1 : +ti.dataset.i; renderList(); return; }
+    var ti = t.closest(".mttitle"); if (ti) { mtOpen = mtOpen === +ti.dataset.i ? -1 : +ti.dataset.i; mtEnt = -1; renderList(); return; }
+    var eh = t.closest(".mtenth"); if (eh) { mtEnt = mtEnt === +eh.dataset.j ? -2 : +eh.dataset.j; renderList(); return; }
     var re = t.closest(".mtre"); if (re) { var mm = mtLoad()[+re.dataset.i]; copyAndFlash(re, mtPrompt(mm.name)); mtAsked = mm.name; mtName = mm.name; mtBody = ""; setTimeout(renderList, 400); return; }
     var ic = t.closest(".mtic");
     if (ic) {

@@ -629,3 +629,6 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 .mtcard { align-items: flex-start; }
 .mtic { font-size: 30px; line-height: 1; background: transparent; border: 0; cursor: pointer; padding: 2px 4px; flex: 0 0 auto; }
 .mticin { width: 44px; font-size: 24px; text-align: center; border: 1px solid var(--accent); border-radius: 6px; background: var(--bg); color: var(--ink); }
+.mtcount { font-size: 10px; opacity: .6; margin-inline-start: 6px; }
+.mtent { border-top: 1px solid rgba(127,127,127,.2); margin-top: 6px; padding-top: 4px; }
+.mtenth { background: transparent; border: 0; color: var(--accent); font: inherit; font-size: 11.5px; cursor: pointer; padding: 0; }
