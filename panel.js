@@ -1686,7 +1686,7 @@
       var col = stageColorOf(t);
       return '<div class="todoitem' + (t.done ? " done" : "") + '"' + (col ? ' style="border-inline-start:6px solid ' + col + '"' : "") + '>' +
         '<button class="todocheck rwcheck" data-i="' + k + '">' + (t.done ? "✓" : "") + '</button>' +
-        '<div class="todobody"><textarea class="rwta" data-i="' + k + '" rows="2">' + esc(t.text || "") + '</textarea>' +
+        '<div class="todobody"><textarea class="rwta" data-i="' + k + '" rows="' + Math.max(2, Math.ceil(String(t.text || "").length / 38)) + '">' + esc(t.text || "") + '</textarea>' +
         lnkHtml(t, "rw", k) + '</div>' +
         '<div class="todoacts">' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') +
         '<div class="fbcap">' + esc([t.ch, t.pt].filter(Boolean).join(" · ")) + '</div><button class="linkbtn rwdel" data-i="' + k + '">מחק</button></div></div>';
