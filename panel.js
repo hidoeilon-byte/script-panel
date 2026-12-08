@@ -1514,7 +1514,7 @@
         lnkHtml(t, "fb", k) +
         (fbMeta === k ? '<div class="fbmeta"><input class="fbch" list="charlist" data-i="' + k + '" value="' + esc(t.ch || "") + '" placeholder="דמות, דמות">' +
         '</div>' : '') +
-        '</div><div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + '<button class="linkbtn lnkadd" data-kind="fb" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ"><span class="ic">🔗</span><span class="icl">קישור</span></button>' + '<div class="fbcap" data-i="' + k + '">' + "" + '</div>' + (t.src ? '<button class="linkbtn fbsrc fbsrcgo" data-i="' + k + '" title="פתח את המסמך המקורי וסמן את המקום">📄 ' + esc(fbSrcName(t.src)) + '</button>' : '') + curBtn + '<button class="linkbtn fbcap chbtn" data-i="' + k + '"><span class="ic">👤</span>' + (t.ch ? '<span class="icl chn">' + esc(t.ch) + '</span>' : '') + '</button><button class="linkbtn fbdel trash" data-i="' + k + '" title="מחק">🗑</button>' + stageRow("fbdot", k, t) + '</div></div>';
+        '</div><div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + '<button class="linkbtn snlink" data-kind="fb" data-i="' + k + '" title="קשר לסצנה שבה נמצא הסמן בתסריט">' + (t.sn ? "סצנה " + t.sn : "סצנה") + '</button>' + '<button class="linkbtn lnkadd" data-kind="fb" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ"><span class="ic">🔗</span><span class="icl">קישור</span></button>' + '<div class="fbcap" data-i="' + k + '">' + "" + '</div>' + (t.src ? '<button class="linkbtn fbsrc fbsrcgo" data-i="' + k + '" title="פתח את המסמך המקורי וסמן את המקום">📄 ' + esc(fbSrcName(t.src)) + '</button>' : '') + curBtn + '<button class="linkbtn fbcap chbtn" data-i="' + k + '"><span class="ic">👤</span>' + (t.ch ? '<span class="icl chn">' + esc(t.ch) + '</span>' : '') + '</button><button class="linkbtn fbdel trash" data-i="' + k + '" title="מחק">🗑</button>' + stageRow("fbdot", k, t) + '</div></div>';
     }).join("") + '</div>';
     if (!fbItems.length) html += '<div class="empty">עוד אין פריטים מהשיחה עם המרצה.</div>';
     list.innerHTML = html;
@@ -1707,7 +1707,7 @@
         '<div class="todobody"><textarea class="rwta" data-i="' + k + '" rows="' + Math.max(2, Math.ceil(String(t.text || "").length / 38)) + '">' + esc(t.text || "") + '</textarea>' +
         lnkHtml(t, "rw", k) +
         (rwMeta === k ? '<div class="fbmeta"><input class="rwch" list="charlist" data-i="' + k + '" value="' + esc(t.ch || "") + '" placeholder="דמות, דמות"></div>' : '') + '</div>' +
-        '<div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') +
+        '<div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + '<button class="linkbtn snlink" data-kind="rw" data-i="' + k + '" title="קשר לסצנה שבה נמצא הסמן בתסריט">' + (t.sn ? "סצנה " + t.sn : "סצנה") + '</button>' +
         '<div class="fbcap">' + "" + '</div><button class="linkbtn rwchbtn chbtn" data-i="' + k + '"><span class="ic">👤</span>' + (t.ch ? '<span class="icl chn">' + esc(t.ch) + '</span>' : '') + '</button><button class="linkbtn rwdel trash" data-i="' + k + '" title="מחק">🗑</button>' + stageRow("rwcol", k, t) + '</div></div>';
     }).join("") + '</div>';
     if (!arr.length) html += '<div class="empty">עוד אין קטעים לשכתוב.</div>';
@@ -1771,6 +1771,23 @@
   document.addEventListener("input", function (e) { if (e.target.matches && e.target.matches("textarea.fbta, textarea.ptta, textarea.rwta")) fitTa(e.target); }, true);
   try { new MutationObserver(function () { fitAllTa(); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
   window.addEventListener("resize", fitAllTa);
+
+  // link a feedback / rewrite note to the scene where the cursor is in the script
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".snlink");
+    if (!b) return;
+    e.stopPropagation();
+    var rw = b.dataset.kind === "rw", it = (rw ? rwLoad() : fbItems)[+b.dataset.i];
+    if (!it) return;
+    W.currentSceneTitle().then(function (h) {
+      var n = 0;
+      for (var i = 0; i < (scenes || []).length; i++) if (scenes[i] && scenes[i].h === h) { n = i + 1; break; }
+      if (!n) { showErr(new Error("שים את הסמן בתוך סצנה בתסריט, ואז לחץ.")); return; }
+      it.sn = n;
+      if (rw) rwSave(); else saveFeedback();
+      renderList();
+    }).catch(showErr);
+  }, true);
 
   function todoAdd() {
     var t = (todoDraft || "").trim();
