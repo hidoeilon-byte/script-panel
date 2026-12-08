@@ -1514,7 +1514,7 @@
         lnkHtml(t, "fb", k) +
         (fbMeta === k ? '<div class="fbmeta"><input class="fbch" list="charlist" data-i="' + k + '" value="' + esc(t.ch || "") + '" placeholder="דמות, דמות">' +
         '</div>' : '') +
-        '</div><div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + '<button class="linkbtn lnkadd" data-kind="fb" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ">🔗 קשר למסומן</button>' + '<div class="fbcap" data-i="' + k + '">' + esc(t.ch || "") + '</div>' + (t.src ? '<button class="linkbtn fbsrc fbsrcgo" data-i="' + k + '" title="פתח את המסמך המקורי וסמן את המקום">📄 ' + esc(fbSrcName(t.src)) + '</button>' : '') + curBtn + '<button class="linkbtn fbdel" data-i="' + k + '">מחק</button>' + stageRow("fbdot", k, t) + '</div></div>';
+        '</div><div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + '<button class="linkbtn lnkadd" data-kind="fb" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ">🔗</button>' + '<div class="fbcap" data-i="' + k + '">' + esc(t.ch || "") + '</div>' + (t.src ? '<button class="linkbtn fbsrc fbsrcgo" data-i="' + k + '" title="פתח את המסמך המקורי וסמן את המקום">📄 ' + esc(fbSrcName(t.src)) + '</button>' : '') + curBtn + '<button class="linkbtn fbdel" data-i="' + k + '">מחק</button>' + stageRow("fbdot", k, t) + '</div></div>';
     }).join("") + '</div>';
     if (!fbItems.length) html += '<div class="empty">עוד אין פריטים מהשיחה עם המרצה.</div>';
     list.innerHTML = html;
@@ -1607,7 +1607,7 @@
         '</div><div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + '<button class="fbcur todocur" data-i="' + k + '" title="שנה צבע (חלק במבנה)" style="background:' + (stageColorOf(t) || "transparent") + '"></button>' +
         '<span class="fbcap todocap" data-i="' + k + '">' + esc(t.ch || "") + '</span>' +
         (todoPick === k ? '<div class="stagepicks">' + STAGES.map(function (x) { var c = STAGE_COLORS[x]; return '<button class="stagepick todocol' + (stageColorOf(t) === c ? " on" : "") + '" data-i="' + k + '" data-s="' + x + '"><i style="background:' + c + '"></i>' + x + '</button>'; }).join("") + '</div>' : '') +
-        '<button class="askicon askclaude-todo" data-i="' + k + '" title="שלח ל-Claude">✳</button><button class="linkbtn todolinkbtn" data-i="' + k + '">קשר לסצנה</button><button class="linkbtn lnkadd" data-kind="todo" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ">🔗 קשר למסומן</button>' +
+        '<button class="askicon askclaude-todo" data-i="' + k + '" title="שלח ל-Claude">✳</button><button class="linkbtn todolinkbtn" data-i="' + k + '">קשר לסצנה</button><button class="linkbtn lnkadd" data-kind="todo" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ">🔗</button>' +
         '<button class="linkbtn tododel" data-i="' + k + '">מחק</button>' + stageRow("todocol", k, t) + '</div></div>';
     }).join("") + '</div>';
     if (!todos.length) html += '<div class="empty">אין עדיין פריטים. כתוב כאן מחשבה, והיא תישאר במסמך.</div>';
