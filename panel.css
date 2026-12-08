@@ -591,3 +591,5 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 .todoitem .chbtn .icl, .todoitem .lnkadd .icl { font-size: 10px; }
 .todoitem .chbtn .icl, .todoitem .lnkadd .icl { display: none; }
 .todoitem .todoacts { align-items: center; }
+.todoitem .chbtn .icl.chn { display: block; font-size: 10px; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todoitem .chbtn { flex-direction: column !important; }
