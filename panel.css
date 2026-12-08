@@ -626,3 +626,6 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 .snsel { font: inherit; font-size: 11px; max-width: 74px; background: transparent; color: var(--accent); border: 0; text-decoration: underline; cursor: pointer; padding: 0; }
 .snsel option { color: initial; }
 .todoitem .fbscene, .todoitem .todoscene { text-decoration: none !important; padding: 0 !important; }
+.mtcard { align-items: flex-start; }
+.mtic { font-size: 30px; line-height: 1; background: transparent; border: 0; cursor: pointer; padding: 2px 4px; flex: 0 0 auto; }
+.mticin { width: 44px; font-size: 24px; text-align: center; border: 1px solid var(--accent); border-radius: 6px; background: var(--bg); color: var(--ink); }

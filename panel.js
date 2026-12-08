@@ -1829,10 +1829,18 @@
       "2. מה הוא מסמל, ואיך המשמעות שלו משתנה לאורך המבנה (אירוע מחולל, אקספוזיציה, נקודות מפנה, שיא, התרה).\n" +
       "3. הקשר שלו לדמויות ולתמה של הסרט.\n" +
       "4. איפה הוא עובד, ואיפה הוא חלש, חסר או מפורש מדי.\n" +
-      "כתוב בעברית, בכותרות קצרות. אל תשנה את המסמך ובלי בלוק שינויים.";
+      "בשורה הראשונה כתוב רק אימוג'י אחד שמייצג את הדימוי. אחר כך כתוב בעברית, בכותרות קצרות. אל תשנה את המסמך ובלי בלוק שינויים.";
   }
+  function mtEmoji(b) {
+    var first = (String(b).trim().split("\n")[0] || "").trim();
+    return first && first.length <= 8 && !/[\u0590-\u05FFa-zA-Z0-9]/.test(first) ? first : "";
+  }
+  var MT_GUESS = [[/עוגי/, "🍪"], [/פתק|מכתב|נייר/, "📝"], [/אור|מנור|נר/, "💡"], [/חושך|לילה/, "🌑"], [/חלום/, "💭"], [/דמע|בכי/, "💧"], [/עין|עיני|ניתוח/, "👁️"], [/מקדש/, "🕯️"], [/ארגז|קופס/, "📦"], [/סיגרי|עישון/, "🚬"], [/וילון|חלון/, "🪟"], [/מתכון|ספר/, "📖"], [/אמא|אם\b/, "🤍"], [/בית|דירה/, "🏠"]];
+  function mtGuess(n) { for (var i = 0; i < MT_GUESS.length; i++) if (MT_GUESS[i][0].test(n)) return MT_GUESS[i][1]; return "✨"; }
   function renderMotifs(list) {
-    var arr = mtLoad();
+    var arr = mtLoad(), fix = false;
+    arr.forEach(function (m) { if (!m.ic) { m.ic = mtGuess(m.name); fix = true; } });
+    if (fix) mtSave();
     var html = '<div class="mtbox"><div class="mtrow"><input id="mtname" type="text" placeholder="דימוי: הפתק, האור, העוגיות…" value="' + esc(mtName) + '">' +
       '<button class="lb on" id="mtask">העתק שאלה ל-Claude</button></div>' +
       (mtAsked ? '<div class="snmsg">הבקשה על «' + esc(mtAsked) + '» הועתקה. הדבק אותה בצ\'אט של Claude, ואת הניתוח שהוא מחזיר הדבק כאן:</div>' +
@@ -1841,6 +1849,7 @@
       '</div>';
     html += '<div class="chglist">' + arr.map(function (m, k) {
       return '<div class="todoitem mtcard">' +
+        '<button class="mtic" data-i="' + k + '" title="החלף אייקון">' + esc(m.ic || "✨") + '</button>' +
         '<div class="todobody"><button class="mttitle" data-i="' + k + '">' + (mtOpen === k ? "▾ " : "▸ ") + esc(m.name) + '</button>' +
         (mtOpen === k ? '<div class="mtanal">' + esc(m.body || "") + '</div>' : '') + '</div>' +
         '<div class="todoacts"><button class="askicon mtre" data-i="' + k + '" title="העתק שוב את השאלה, לניתוח מעודכן">✳</button>' +
@@ -1866,11 +1875,23 @@
       var b = (mtBody || "").trim(); if (!b) return;
       var arr = mtLoad(), d = new Date(), ds = d.getDate() + "." + (d.getMonth() + 1);
       var ex = -1; arr.forEach(function (m, i) { if (m.name === mtAsked) ex = i; });
-      if (ex >= 0) { arr[ex].body = b; arr[ex].d = ds; mtOpen = ex; } else { arr.push({ name: mtAsked, body: b, d: ds }); mtOpen = arr.length - 1; }
+      var em = mtEmoji(b);
+      if (em) b = b.replace(/^\s*\S+\s*\n?/, "").trim();
+      if (ex >= 0) { arr[ex].body = b; arr[ex].d = ds; if (em) arr[ex].ic = em; mtOpen = ex; } else { arr.push({ name: mtAsked, body: b, d: ds, ic: em || mtGuess(mtAsked) }); mtOpen = arr.length - 1; }
       mtSave(); mtAsked = ""; mtBody = ""; mtName = ""; renderList(); return;
     }
     var ti = t.closest(".mttitle"); if (ti) { mtOpen = mtOpen === +ti.dataset.i ? -1 : +ti.dataset.i; renderList(); return; }
     var re = t.closest(".mtre"); if (re) { var mm = mtLoad()[+re.dataset.i]; copyAndFlash(re, mtPrompt(mm.name)); mtAsked = mm.name; mtName = mm.name; mtBody = ""; setTimeout(renderList, 400); return; }
+    var ic = t.closest(".mtic");
+    if (ic) {
+      var mi2 = mtLoad()[+ic.dataset.i], nv = window.prompt ? null : null;
+      var inp = document.createElement("input"); inp.className = "mticin"; inp.value = mi2.ic || ""; inp.maxLength = 8;
+      ic.replaceWith(inp); inp.focus(); inp.select();
+      var done = function () { var v = inp.value.trim(); if (v) { mi2.ic = v; mtSave(); } renderList(); };
+      inp.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); done(); } if (ev.key === "Escape") renderList(); });
+      inp.addEventListener("blur", done);
+      return;
+    }
     var dl = t.closest(".mtdel"); if (dl) { mtLoad().splice(+dl.dataset.i, 1); mtOpen = -1; mtSave(); renderList(); return; }
   }, true);
 
