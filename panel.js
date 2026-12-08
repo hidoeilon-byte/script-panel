@@ -1514,7 +1514,7 @@
         lnkHtml(t, "fb", k) +
         (fbMeta === k ? '<div class="fbmeta"><input class="fbch" list="charlist" data-i="' + k + '" value="' + esc(t.ch || "") + '" placeholder="דמות, דמות">' +
         '</div>' : '') +
-        '</div><div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + '<button class="linkbtn lnkadd" data-kind="fb" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ">🔗</button>' + '<div class="fbcap" data-i="' + k + '">' + esc(t.ch || "") + '</div>' + (t.src ? '<button class="linkbtn fbsrc fbsrcgo" data-i="' + k + '" title="פתח את המסמך המקורי וסמן את המקום">📄 ' + esc(fbSrcName(t.src)) + '</button>' : '') + curBtn + '<button class="linkbtn fbdel" data-i="' + k + '">מחק</button>' + stageRow("fbdot", k, t) + '</div></div>';
+        '</div><div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') + '<button class="linkbtn lnkadd" data-kind="fb" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ">🔗</button>' + '<div class="fbcap" data-i="' + k + '">' + esc(t.ch || "") + '</div>' + (t.src ? '<button class="linkbtn fbsrc fbsrcgo" data-i="' + k + '" title="פתח את המסמך המקורי וסמן את המקום">📄 ' + esc(fbSrcName(t.src)) + '</button>' : '') + curBtn + '<button class="linkbtn fbcap chbtn" data-i="' + k + '">👤 דמות</button><button class="linkbtn fbdel" data-i="' + k + '">מחק</button>' + stageRow("fbdot", k, t) + '</div></div>';
     }).join("") + '</div>';
     if (!fbItems.length) html += '<div class="empty">עוד אין פריטים מהשיחה עם המרצה.</div>';
     list.innerHTML = html;
@@ -1612,7 +1612,7 @@
         '<span class="fbcap todocap" data-i="' + k + '">' + esc(t.ch || "") + '</span>' +
         (todoPick === k ? '<div class="stagepicks">' + STAGES.map(function (x) { var c = STAGE_COLORS[x]; return '<button class="stagepick todocol' + (stageColorOf(t) === c ? " on" : "") + '" data-i="' + k + '" data-s="' + x + '"><i style="background:' + c + '"></i>' + x + '</button>'; }).join("") + '</div>' : '') +
         '<button class="askicon askclaude-todo" data-i="' + k + '" title="שלח ל-Claude">✳</button><button class="linkbtn todolinkbtn" data-i="' + k + '" title="קשר לסצנה">' + (t.scene ? esc(todoSceneLbl(t)) : "סצנה") + '</button><button class="linkbtn lnkadd" data-kind="todo" data-i="' + k + '" title="סמן בתסריט שורה או מילים, ואז לחץ">🔗</button>' +
-        '<button class="linkbtn tododel" data-i="' + k + '">מחק</button>' + stageRow("todocol", k, t) + '</div></div>';
+        '<button class="linkbtn todocap chbtn" data-i="' + k + '">👤 דמות</button><button class="linkbtn tododel" data-i="' + k + '">מחק</button>' + stageRow("todocol", k, t) + '</div></div>';
     }).join("") + '</div>';
     if (!todos.length) html += '<div class="empty">אין עדיין פריטים. כתוב כאן מחשבה, והיא תישאר במסמך.</div>';
     var sy = list.scrollTop;
@@ -1680,7 +1680,7 @@
   }, true);
 
   // ---------- שכתוב: passages marked with 📌, kept in the document
-  var rwItems = null;
+  var rwItems = null, rwMeta = -1;
   function rwLoad() { if (!rwItems) { try { rwItems = Office.context.document.settings.get("scenePanel.rewrite") || []; } catch (e) { rwItems = []; } } return rwItems; }
   function rwSave() { try { var st = Office.context.document.settings; st.set("scenePanel.rewrite", rwItems); st.saveAsync(); } catch (e) {} }
   function rwApply(it, v) {
@@ -1697,7 +1697,7 @@
   function renderRewrite(list) {
     var arr = rwLoad(), open = arr.filter(function (t) { return !t.done; }).length;
     var html = '<div class="chgctl"><div class="chgrow"><span class="chgstat">' + open + ' פתוחים מתוך ' + arr.length + '</span></div>' +
-      '<div class="snmsg">סמן קטע בתסריט ולחץ 📌 בשורה העליונה.</div></div>' + miniLegend();
+      '<div class="snmsg">סמן קטע בתסריט ולחץ 📌 בשורה העליונה.</div></div>' + miniLegend() + (loadCharNames(), '<datalist id="charlist">' + (charNames || []).map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") + '</datalist>');
     html += '<div class="chglist">' + arr.map(function (t, k) {
       if (flt.st && (stNorm(t.pt) || "לא שויך") !== flt.st) return "";
       var col = stageColorOf(t);
@@ -1705,9 +1705,10 @@
         '<button class="askicon askclaude-rw" data-i="' + k + '" title="העתק שאלה ל-Claude">✳</button>' +
         '<button class="todocheck rwcheck" data-i="' + k + '">' + (t.done ? "✓" : "") + '</button>' +
         '<div class="todobody"><textarea class="rwta" data-i="' + k + '" rows="' + Math.max(2, Math.ceil(String(t.text || "").length / 38)) + '">' + esc(t.text || "") + '</textarea>' +
-        lnkHtml(t, "rw", k) + '</div>' +
+        lnkHtml(t, "rw", k) +
+        (rwMeta === k ? '<div class="fbmeta"><input class="rwch" list="charlist" data-i="' + k + '" value="' + esc(t.ch || "") + '" placeholder="דמות, דמות"></div>' : '') + '</div>' +
         '<div class="todoacts">' + '<button class="itmore" title="עוד פעולות">⋯</button>' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') +
-        '<div class="fbcap">' + esc(t.ch || "") + '</div><button class="linkbtn rwdel" data-i="' + k + '">מחק</button>' + stageRow("rwcol", k, t) + '</div></div>';
+        '<div class="fbcap">' + esc(t.ch || "") + '</div><button class="linkbtn rwchbtn chbtn" data-i="' + k + '">👤 דמות</button><button class="linkbtn rwdel" data-i="' + k + '">מחק</button>' + stageRow("rwcol", k, t) + '</div></div>';
     }).join("") + '</div>';
     if (!arr.length) html += '<div class="empty">עוד אין קטעים לשכתוב.</div>';
     list.innerHTML = html;
@@ -1724,10 +1725,17 @@
     if (sc) { W.goToScene(+sc.dataset.sn - 1).catch(showErr); e.stopPropagation(); return; }
     if (c) { var it = rwLoad()[+c.dataset.i]; it.done = !it.done; rwSave(); renderList(); e.stopPropagation(); return; }
     if (d) { rwLoad().splice(+d.dataset.i, 1); rwSave(); renderList(); e.stopPropagation(); return; }
+    var rcb = e.target.closest(".rwchbtn");
+    if (rcb) { rwMeta = rwMeta === +rcb.dataset.i ? -1 : +rcb.dataset.i; renderList(); e.stopPropagation(); var ri = document.querySelector("input.rwch"); if (ri) ri.focus(); return; }
     var rc = e.target.closest(".rwcol");
     if (rc) { rwLoad()[+rc.dataset.i].pt = rc.dataset.s || ""; rwSave(); renderList(); e.stopPropagation(); return; }
   }, true);
   document.addEventListener("change", function (e) {
+    if (e.target.classList && e.target.classList.contains("rwch")) {
+      var ri2 = rwLoad()[+e.target.dataset.i];
+      if (ri2) { ri2.ch = e.target.value.split(",").map(function (x) { return x.trim(); }).filter(Boolean).join(", "); rwMeta = -1; rwSave(); renderList(); }
+      return;
+    }
     if (!e.target.classList || !e.target.classList.contains("rwta")) return;
     var it = rwLoad()[+e.target.dataset.i], v = e.target.value.trim();
     if (it && v) { it.text = v; rwSave(); }

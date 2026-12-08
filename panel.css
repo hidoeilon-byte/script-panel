@@ -576,3 +576,5 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 .stagelist .stagepick:hover, .stagelist .stagepick.on { background: rgba(127,127,127,.18); }
 .stagelist .stagepick i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .stagelist .stagepick i.none { border: 1px solid #94a3b8; }
+.todoitem:not(.open) .chbtn { display: none !important; }
+.todoitem .chbtn:empty { display: inline; }
