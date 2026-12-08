@@ -566,3 +566,13 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 .todoitem.open .stagerow { flex: 0 0 100% !important; width: 100%; box-sizing: border-box; display: flex !important; flex-wrap: wrap; gap: 4px 6px; padding-top: 4px; border-top: 1px solid rgba(127,127,127,.2); }
 .stagerow .stagepick { flex: 0 0 auto !important; white-space: nowrap; }
 .todoitem.open .todoacts > * { white-space: nowrap; }
+.stagerow { display: none !important; }
+.stagewrap { position: relative; display: none; }
+.todoitem.open .stagewrap { display: inline-flex; }
+.stagedot { width: 16px; height: 16px; border-radius: 50%; border: 1px solid #94a3b8; padding: 0; cursor: pointer; }
+.stagelist { display: none; position: absolute; bottom: 22px; inset-inline-end: 0; z-index: 50; flex-direction: column; gap: 2px; background: var(--bg); border: 1px solid rgba(127,127,127,.4); border-radius: 8px; padding: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+.stagewrap.pick .stagelist { display: flex; }
+.stagelist .stagepick { display: flex; align-items: center; gap: 6px; font-size: 12px; background: transparent; border: 0; border-radius: 5px; color: var(--ink); padding: 3px 8px; white-space: nowrap; cursor: pointer; text-align: start; }
+.stagelist .stagepick:hover, .stagelist .stagepick.on { background: rgba(127,127,127,.18); }
+.stagelist .stagepick i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.stagelist .stagepick i.none { border: 1px solid #94a3b8; }

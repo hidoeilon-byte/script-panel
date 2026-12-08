@@ -1733,11 +1733,18 @@
   // the stage (colour) choice, inside the ⋯ menu of each note
   function stageRow(cls, k, t) {
     var cur = stageColorOf(t);
-    return '<div class="stagerow"><span class="lbl">שלב:</span>' + STAGES.map(function (x) {
+    return '<span class="stagewrap"><button class="stagedot" title="שנה שלב" style="background:' + (cur || "transparent") + '"></button>' +
+      '<span class="stagelist">' + STAGES.map(function (x) {
       var c = STAGE_COLORS[x];
       return '<button class="stagepick ' + cls + (cur === c ? " on" : "") + '" data-i="' + k + '" data-s="' + x + '"><i style="background:' + c + '"></i>' + x + '</button>';
-    }).join("") + '<button class="stagepick ' + cls + '" data-i="' + k + '" data-s="">כללי</button></div>';
+    }).join("") + '<button class="stagepick ' + cls + (cur ? "" : " on") + '" data-i="' + k + '" data-s=""><i class="none"></i>כללי</button></span></span>';
   }
+  document.addEventListener("click", function (e) {
+    var d = e.target.closest && e.target.closest(".stagedot");
+    if (!d) return;
+    e.stopPropagation();
+    d.parentNode.classList.toggle("pick");
+  }, true);
 
   // note text boxes grow to show the whole note, never a scrollbar
   function fitTa(ta) { ta.style.height = "auto"; ta.style.height = (ta.scrollHeight + 2) + "px"; }
