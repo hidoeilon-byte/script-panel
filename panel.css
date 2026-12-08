@@ -520,3 +520,8 @@ body.noheader #styles, body.noheader .status, body.noheader #locbox { display: n
 .fbsrcchip.on{background:#1e3a8a;color:#fff;border-color:#1e3a8a}
 .fbsrcn{opacity:.7;font-size:11px}
 .fbsrcren{display:flex;gap:4px;margin-bottom:6px}.fbsrcren input{flex:1;min-width:0}
+#selnotebox{position:fixed;top:6px;left:6px;right:6px;z-index:999;background:#fff;border:1px solid #94a3b8;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.18);padding:8px;display:flex;flex-direction:column;gap:6px;direction:rtl}
+#selnotebox textarea{width:100%;box-sizing:border-box;font:inherit}
+.snq{font-size:12px;color:#334155;background:#fef9c3;border-radius:4px;padding:4px 6px;max-height:80px;overflow:auto}
+.snmsg{font-size:12px;color:#475569}
+.snbtns{display:flex;gap:6px;flex-wrap:wrap;align-items:center}

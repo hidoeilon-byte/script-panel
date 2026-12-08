@@ -1139,7 +1139,7 @@
           if (!q) throw new Error("סמן קודם שורה או מילים בתסריט.");
           var bm = "zLnk" + Date.now().toString(36);
           r.insertBookmark(bm);
-          return ctx.sync().then(function () { return { bm: bm, q: q.replace(/\s+/g, " ").slice(0, 70) }; });
+          return ctx.sync().then(function () { return { bm: bm, q: q.replace(/\s+/g, " ").slice(0, 70), full: q.slice(0, 3000) }; });
         });
       });
     },

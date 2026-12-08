@@ -286,6 +286,7 @@
       (view === "heads" ? '<label><input type="checkbox" id="showsyn"' + (showSyn ? " checked" : "") + '> תקצירים</label>' :
         view === "struct" ? '<button class="icon" id="fold" title="כווץ או פתח את כל הסיקוונסים">' + (allCollapsed() ? "⊞" : "⊟") + '</button>' : "") +
       dpChip() + (dpOpen ? dpBox() : '') +
+      '<button class="icon" id="selnote" title="הערה על הקטע המסומן: סמן טקסט בתסריט ולחץ" aria-label="הערה על המסומן">📌</button>' +
       '<button class="icon selask" id="selask" title="שאל את Claude רק על הטקסט המסומן" aria-label="שאל על המסומן">✳</button>' +
       '<button class="icon" id="more" title="עוד פעולות" aria-label="עוד פעולות">⋯</button>' +
       (moreOpen ? '<div class="moremenu">' + MORE_ITEMS.map(function (it) {
@@ -1612,6 +1613,57 @@
     try { document.execCommand("copy"); } catch (e) {}
     document.body.removeChild(ta);
   }
+  // ---------- 📌 a note on the marked passage: my words, then Claude's one-line summary
+  var sn = null;
+  function snBox() {
+    var b = document.getElementById("selnotebox");
+    if (!sn) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement("div"); b.id = "selnotebox"; document.body.appendChild(b); }
+    var q = String(sn.full || sn.q || "");
+    var h = '<div class="snq">📌 «' + esc(q.length > 220 ? q.slice(0, 220) + "…" : q) + '»</div>';
+    if (sn.stage === 1) {
+      h += '<textarea id="snmine" rows="3" placeholder="מה מפריע לך בקטע הזה?">' + esc(sn.mine || "") + '</textarea>' +
+        '<div class="snbtns"><button class="lb on" id="snclaude">שמור והעתק ל-Claude</button><button class="lb" id="snsave">שמור בלי סיכום</button><button class="linkbtn" id="sncancel">ביטול</button></div>';
+    } else {
+      h += '<div class="snmsg">ההערה נשמרה ב"שלי". הבקשה הועתקה: הדבק אותה בצ\'אט של Claude, ואת השורה שהוא מחזיר הדבק כאן.</div>' +
+        '<textarea id="snsum" rows="2" placeholder="הדבק כאן את הסיכום של Claude">' + esc(sn.sum || "") + '</textarea>' +
+        '<div class="snbtns"><button class="lb on" id="snapply">עדכן את ההערה</button><button class="linkbtn" id="sncopy">העתק שוב</button><button class="linkbtn" id="sncancel">סגור</button></div>';
+    }
+    b.innerHTML = h;
+    var ta = document.getElementById(sn.stage === 1 ? "snmine" : "snsum"); if (ta) ta.focus();
+  }
+  function snPrompt() {
+    return "סכם בשורה אחת, כהערת עבודה קצרה לתסריט, מה הבעיה בקטע הבא לפי מה שכתבתי. בלי הצעות לתיקון ובלי בלוק שינויים, רק השורה.\n\nהקטע:\n«" + (sn.full || sn.q) + "»\n\nמה מפריע לי:\n" + (sn.mine || "");
+  }
+  function snSave() {
+    if (!todos) todos = W.loadTodo() || [];
+    var it = { text: sn.mine || ("לעבוד על: " + sn.q), done: false, scene: "", lines: [{ bm: sn.bm, q: sn.q }] };
+    todos.push(it); sn.item = it; saveTodos();
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest ? e.target : null; if (!t) return;
+    if (t.closest("#selnote")) {
+      e.stopPropagation();
+      W.linkSelection().then(function (r) { sn = { bm: r.bm, q: r.q, full: r.full, stage: 1 }; snBox(); }).catch(showErr);
+      return;
+    }
+    if (!t.closest("#selnotebox")) return;
+    if (t.closest("#sncancel")) { sn = null; snBox(); renderList(); return; }
+    if (t.closest("#snsave") || t.closest("#snclaude")) {
+      sn.mine = (document.getElementById("snmine").value || "").trim();
+      snSave();
+      if (t.closest("#snsave")) { sn = null; snBox(); renderList(); return; }
+      copyAndFlash(t.closest("#snclaude"), snPrompt());
+      sn.stage = 2; snBox(); renderList(); return;
+    }
+    if (t.closest("#sncopy")) { copyAndFlash(t.closest("#sncopy"), snPrompt()); return; }
+    if (t.closest("#snapply")) {
+      var v = (document.getElementById("snsum").value || "").trim();
+      if (v && sn.item) { sn.item.text = v + (sn.mine ? "\n(שלי: " + sn.mine + ")" : ""); saveTodos(); }
+      sn = null; snBox(); renderList(); return;
+    }
+  }, true);
+
   function todoAdd() {
     var t = (todoDraft || "").trim();
     if (!t) return;
