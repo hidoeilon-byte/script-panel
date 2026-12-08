@@ -606,3 +606,8 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 .todoitem .stagewrap.pick { flex: 0 0 auto !important; flex-direction: row !important; align-items: center; gap: 6px; order: 9 !important; }
 .stagelist .stagepick, .stagelist .stagepick.fbdot { padding: 3px !important; border-radius: 50% !important; }
 .stagelist .stagepick i { width: 14px !important; height: 14px !important; }
+/* the colour strip floats above the dot, inside the panel */
+.todoitem, .todoitem .todoacts { overflow: visible !important; }
+.todoitem .stagewrap.pick { position: relative; }
+.stagewrap .stagelist { position: absolute !important; bottom: 24px; inset-inline-start: -4px; z-index: 60; margin: 0 !important; box-shadow: 0 4px 14px rgba(0,0,0,.35) !important; }
+.stagewrap .stagelist { inset-inline-start: auto !important; inset-inline-end: -4px !important; background: var(--bg) !important; }
