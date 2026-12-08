@@ -1456,8 +1456,25 @@
     var n = fbCatName(t);
     return FB_CAT_COLORS[n] ? FB_CAT_COLORS[n] : "";
   }
+  // one-time cleanup (8.12.2026): remove the items imported from "משובי לקטורים"; the removed items are kept in settings
+  var FB_DEL_KEYS = ["סצנה –: להגדיר במשפט אחד מה אור רוצה, מה", "סצנה –: לבנות סיבה דרמטית ברורה שמניעה א", "סצנה –: להעמיק את יעל: מה היא רוצה, מה מ", "סצנה –: לשמור על המתח בין עולם הפנטזיה ש", "סצנה –: לעבור על כל חפץ ופעולה (קופסת הע", "סצנה –: לשמור על שפת האור והחושך ועל המע", "סצנה –: לוודא שהסינופסיס תואם למה שקורה ", "לחזק את הקשר בין הדמעה בניתוח לבין האבל ", "לענות על \"למה עכשיו\": לקשור את המעבר לדי", "לא נראה שזו הפגישה הראשונה של אור וחנה, ", "לחדד את החיבוק של חנה ויעל ואת הפתק בכתב", "אור מוציא חפצים מהארגזים, מעשן ונרדם. מה", "הריב על העישון: האם הוא מבסס את המתח בין", "להפוך את \"הנדסת החלומות\" לפעולה קונקרטית", "מה עומד מאחורי הבקשה של יעל \"כשאני אחזור", "לבסס על מה נוצר המתח בין יעל לאור ולכתוב", "בניית המקדש וסידור החפצים: מה הם משרתים ", "\"אני חייב לחזור אליה\" מפורש מדי. לתת לפע", "משפטים הצהרתיים נוספים בעימות (\"זה בית, ", "לחדד את הבחירה בין השיבה אל העבר לבין הח", "לתת ליעל לחוות את המרחק ביניהם כשותפה מל", "לוודא שהשיא נשען על פעולה ועל דימוי בלי ", "לוודא שההתרה סוגרת גם את הקשת של יעל ולא"];
+  function fbCleanupOnce() {
+    try {
+      var st = Office.context.document.settings;
+      if (st.get("scenePanel.fbCleanup1")) return;
+      var keep = [], gone = [];
+      fbItems.forEach(function (x) {
+        var t = x.text || "";
+        var hit = /משובי לקטורים/.test(x.src || "") || FB_DEL_KEYS.some(function (k) { return t.slice(0, k.length) === k; });
+        (hit ? gone : keep).push(x);
+      });
+      st.set("scenePanel.fbCleanup1", 1);
+      if (gone.length) { st.set("scenePanel.feedbackRemoved1", gone); fbItems = keep; saveFeedback(); }
+      else st.saveAsync();
+    } catch (e) {}
+  }
   function renderFeedback(list) {
-    if (!fbItems) fbItems = W.loadFeedback() || [];
+    if (!fbItems) { fbItems = W.loadFeedback() || []; fbCleanupOnce(); }
     var open = fbItems.filter(function (t) { return !t.done; }).length;
     var html = '<div class="chgrow"><button class="lb on" id="fbopen">העתק סיכום שיחה עם המרצה</button> <span class="chgstat" id="fbopened"></span></div>' +
       '<details class="sumimp"><summary>הוסף רשימה מ-Claude</summary><div class="sumbody">' +
