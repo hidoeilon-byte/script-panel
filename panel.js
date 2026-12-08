@@ -1422,7 +1422,12 @@
       '<select id="fltch"><option value="">כל הדמויות</option>' + (charNames || []).map(function (n) { return '<option value="' + esc(n) + '"' + (flt.ch === n ? " selected" : "") + '>' + esc(n) + '</option>'; }).join("") + '</select>' +
       '<select id="fltst"><option value="">כל השלבים</option>' + STAGES.concat(["לא שויך"]).map(function (x) { return '<option value="' + esc(x) + '"' + (flt.st === x ? " selected" : "") + '>' + esc(x === "לא שויך" ? "כללי" : x) + '</option>'; }).join("") + '</select>' +
       (isFb ? fbSrcSelect() : '') +
-      '</div>';
+      '</div>' + miniLegend();
+  }
+  function miniLegend() {
+    return '<div class="minileg">' + STAGES.map(function (x) {
+      return '<span><i style="background:' + STAGE_COLORS[x] + '"></i>' + esc(x) + '</span>';
+    }).join("") + '</div>';
   }
 
   // ---------- תשובות: answers from Claude kept in the document, to come back to later
@@ -1681,7 +1686,7 @@
   function renderRewrite(list) {
     var arr = rwLoad(), open = arr.filter(function (t) { return !t.done; }).length;
     var html = '<div class="chgctl"><div class="chgrow"><span class="chgstat">' + open + ' פתוחים מתוך ' + arr.length + '</span></div>' +
-      '<div class="snmsg">סמן קטע בתסריט ולחץ 📌 בשורה העליונה.</div></div>';
+      '<div class="snmsg">סמן קטע בתסריט ולחץ 📌 בשורה העליונה.</div></div>' + miniLegend();
     html += '<div class="chglist">' + arr.map(function (t, k) {
       var col = stageColorOf(t);
       return '<div class="todoitem' + (t.done ? " done" : "") + '"' + (col ? ' style="border-inline-start:6px solid ' + col + '"' : "") + '>' +

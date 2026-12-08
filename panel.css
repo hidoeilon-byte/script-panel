@@ -555,3 +555,6 @@ body.noheader #styles, body.noheader .status, body.noheader #locbox { display: n
 .stagerow .stagepick.on { border-color: var(--accent); }
 .stagerow .stagepick i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; min-height: 1.6em; }
+.minileg { display: flex; justify-content: space-between; gap: 2px; margin: 6px 2px 8px; }
+.minileg span { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; opacity: .8; flex: 1; text-align: center; }
+.minileg i { width: 10px; height: 10px; border-radius: 50%; display: block; }
