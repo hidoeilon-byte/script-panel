@@ -286,7 +286,7 @@
       (view === "heads" ? '<label><input type="checkbox" id="showsyn"' + (showSyn ? " checked" : "") + '> תקצירים</label>' :
         view === "struct" ? '<button class="icon" id="fold" title="כווץ או פתח את כל הסיקוונסים">' + (allCollapsed() ? "⊞" : "⊟") + '</button>' : "") +
       dpChip() + (dpOpen ? dpBox() : '') +
-      '<button class="icon" id="selnote" title="הערה על הקטע המסומן: סמן טקסט בתסריט ולחץ" aria-label="הערה על המסומן">📌</button>' +
+      (view !== "rewrite" ? '' : '<button class="icon" id="selnote" title="הערה על הקטע המסומן: סמן טקסט בתסריט ולחץ" aria-label="הערה על המסומן">📌</button>') +
       '<button class="icon selask" id="selask" title="שאל את Claude רק על הטקסט המסומן" aria-label="שאל על המסומן">✳</button>' +
       '<button class="icon" id="more" title="עוד פעולות" aria-label="עוד פעולות">⋯</button>' +
       (moreOpen ? '<div class="moremenu">' + MORE_ITEMS.map(function (it) {
