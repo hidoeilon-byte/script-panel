@@ -616,3 +616,10 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 /* the colour strip is a narrow column straight above the dot, so it never runs off the side */
 .stagewrap .stagelist { flex-direction: column !important; inset-inline-start: auto !important; inset-inline-end: auto !important; left: 50% !important; right: auto !important; transform: translateX(-50%); bottom: 22px !important; padding: 5px 3px !important; }
 .stagewrap.down .stagelist { bottom: auto !important; top: 22px !important; }
+.mtbox { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.mtrow { display: flex; gap: 6px; align-items: center; }
+.mtrow input { flex: 1; min-width: 0; font: inherit; padding: 4px 6px; border: 1px solid var(--accent); border-radius: 5px; background: var(--bg); color: var(--ink); }
+#mtbody { width: 100%; box-sizing: border-box; font: inherit; border: 1px solid var(--accent); border-radius: 5px; background: var(--bg); color: var(--ink); padding: 4px; }
+.mttitle { background: transparent; border: 0; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; padding: 2px 0; text-align: start; }
+.mtanal { white-space: pre-wrap; font-size: 12.5px; line-height: 1.5; margin-top: 6px; }
+.mtdate { font-size: 10px; opacity: .6; }

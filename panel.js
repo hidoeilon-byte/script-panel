@@ -168,11 +168,11 @@
     { g: "script", t: "תסריט", subs: [["struct", "מבנה"]] },
     { g: "notes", t: "הערות", subs: [["todo", "שלי"], ["feedback", "משוב"], ["rewrite", "שכתוב"]] },
     { g: "comparisons", t: "השוואות", subs: [["changes", "דראפטים"], ["compare", "סינופסיס"]] },
-    { g: "analysis", t: "ניתוח הסרט", subs: [["beats", "ביטים"], ["chars", "דמויות"], ["sugs", "הצעות"], ["talk", "התייעצות"]] }
+    { g: "analysis", t: "ניתוח הסרט", subs: [["beats", "ביטים"], ["chars", "דמויות"], ["sugs", "הצעות"], ["motifs", "דימויים"]] }
   ];
   function groupOf(v) {
     return v === "struct" || v === "heads" ? "script" : v === "notes" || v === "todo" || v === "feedback" || v === "rewrite" || v === "answers" ? "notes" :
-      v === "changes" || v === "compare" ? "comparisons" : v === "beats" || v === "chars" || v === "acts" || v === "sugs" || v === "talk" ? "analysis" : "script";
+      v === "changes" || v === "compare" ? "comparisons" : v === "beats" || v === "chars" || v === "acts" || v === "sugs" || v === "talk" || v === "motifs" ? "analysis" : "script";
   }
   // the tools that are rarely used live in the ⋯ menu of the top bar
   var moreOpen = false;
@@ -1795,6 +1795,62 @@
     }).catch(showErr);
   }, true);
 
+  // ---------- דימויים: ask Claude for a full analysis of one image / motif across the film, keep the answers
+  var mtItems = null, mtName = "", mtBody = "", mtOpen = -1, mtAsked = "";
+  function mtLoad() { if (!mtItems) { try { mtItems = Office.context.document.settings.get("scenePanel.motifs") || []; } catch (e) { mtItems = []; } } return mtItems; }
+  function mtSave() { try { var st = Office.context.document.settings; st.set("scenePanel.motifs", mtItems); st.saveAsync(); } catch (e) {} }
+  function mtPrompt(name) {
+    return "ניתוח דימוי: «" + name + "»\n" +
+      "עבור על כל התסריט הפתוח ותן לי ניתוח מלא של הדימוי הזה לאורך כל הסרט:\n" +
+      "1. כל ההופעות שלו, לפי הסדר: סצנה N, מה קורה איתו ומי מעורב.\n" +
+      "2. מה הוא מסמל, ואיך המשמעות שלו משתנה לאורך המבנה (אירוע מחולל, אקספוזיציה, נקודות מפנה, שיא, התרה).\n" +
+      "3. הקשר שלו לדמויות ולתמה של הסרט.\n" +
+      "4. איפה הוא עובד, ואיפה הוא חלש, חסר או מפורש מדי.\n" +
+      "כתוב בעברית, בכותרות קצרות. אל תשנה את המסמך ובלי בלוק שינויים.";
+  }
+  function renderMotifs(list) {
+    var arr = mtLoad();
+    var html = '<div class="mtbox"><div class="mtrow"><input id="mtname" type="text" placeholder="דימוי: הפתק, האור, העוגיות…" value="' + esc(mtName) + '">' +
+      '<button class="lb on" id="mtask">העתק שאלה ל-Claude</button></div>' +
+      (mtAsked ? '<div class="snmsg">הבקשה על «' + esc(mtAsked) + '» הועתקה. הדבק אותה בצ\'אט של Claude, ואת הניתוח שהוא מחזיר הדבק כאן:</div>' +
+        '<textarea id="mtbody" rows="5" placeholder="הדבק כאן את הניתוח">' + esc(mtBody) + '</textarea>' +
+        '<div class="mtrow"><button class="lb on" id="mtsave">שמור ניתוח</button><button class="linkbtn" id="mtcancel">ביטול</button></div>' : '') +
+      '</div>';
+    html += '<div class="chglist">' + arr.map(function (m, k) {
+      return '<div class="todoitem mtcard">' +
+        '<div class="todobody"><button class="mttitle" data-i="' + k + '">' + (mtOpen === k ? "▾ " : "▸ ") + esc(m.name) + '</button>' +
+        (mtOpen === k ? '<div class="mtanal">' + esc(m.body || "") + '</div>' : '') + '</div>' +
+        '<div class="todoacts"><button class="askicon mtre" data-i="' + k + '" title="העתק שוב את השאלה, לניתוח מעודכן">✳</button>' +
+        '<span class="mtdate">' + esc(m.d || "") + '</span><button class="linkbtn mtdel trash" data-i="' + k + '" title="מחק">🗑</button></div></div>';
+    }).join("") + '</div>';
+    if (!arr.length) html += '<div class="empty">עוד אין ניתוחי דימויים. כתוב דימוי למעלה ולחץ "העתק שאלה".</div>';
+    list.innerHTML = html;
+  }
+  document.addEventListener("input", function (e) {
+    if (e.target.id === "mtname") mtName = e.target.value;
+    if (e.target.id === "mtbody") mtBody = e.target.value;
+  }, true);
+  document.addEventListener("click", function (e) {
+    if (view !== "motifs" || !e.target.closest) return;
+    var t = e.target;
+    if (t.closest("#mtask")) {
+      var n = (mtName || "").trim(); if (!n) { var mi = document.getElementById("mtname"); if (mi) mi.focus(); return; }
+      copyAndFlash(t.closest("#mtask"), mtPrompt(n)); mtAsked = n; mtBody = "";
+      setTimeout(renderList, 400); return;
+    }
+    if (t.closest("#mtcancel")) { mtAsked = ""; mtBody = ""; renderList(); return; }
+    if (t.closest("#mtsave")) {
+      var b = (mtBody || "").trim(); if (!b) return;
+      var arr = mtLoad(), d = new Date(), ds = d.getDate() + "." + (d.getMonth() + 1);
+      var ex = -1; arr.forEach(function (m, i) { if (m.name === mtAsked) ex = i; });
+      if (ex >= 0) { arr[ex].body = b; arr[ex].d = ds; mtOpen = ex; } else { arr.push({ name: mtAsked, body: b, d: ds }); mtOpen = arr.length - 1; }
+      mtSave(); mtAsked = ""; mtBody = ""; mtName = ""; renderList(); return;
+    }
+    var ti = t.closest(".mttitle"); if (ti) { mtOpen = mtOpen === +ti.dataset.i ? -1 : +ti.dataset.i; renderList(); return; }
+    var re = t.closest(".mtre"); if (re) { var mm = mtLoad()[+re.dataset.i]; copyAndFlash(re, mtPrompt(mm.name)); mtAsked = mm.name; mtName = mm.name; mtBody = ""; setTimeout(renderList, 400); return; }
+    var dl = t.closest(".mtdel"); if (dl) { mtLoad().splice(+dl.dataset.i, 1); mtOpen = -1; mtSave(); renderList(); return; }
+  }, true);
+
   function todoAdd() {
     var t = (todoDraft || "").trim();
     if (!t) return;
@@ -1878,6 +1934,7 @@
     if (view === "acts") { list.className = "view-tools"; list.innerHTML = '<div class="toolgrp"><div class="toolh">סימון פעולות</div><div class="toolnote">Claude מזהה כל פעולה פיזית של הדמויות בסצנות שבחרת, וכל דמות מסומנת במרקר בצבע משלה.</div>' + actsBox() + '</div>'; return; }
     if (view === "beats") { list.className = "view-tools"; list.innerHTML = '<div class="toolgrp"><div class="toolh">ניתוח ביטים</div><div class="toolnote">Claude מחלק כל סצנה לביטים לפי התפניות בדינמיקה, צובע כל ביט, וכותב מה כל דמות באמת רוצה להגיד.</div>' + beatsBox() + '</div>'; return; }
     if (view === "talk") { list.className = "view-tools"; list.innerHTML = talkBox(); return; }
+    if (view === "motifs") { list.className = "view-notes"; renderMotifs(list); return; }
     if (view === "sugs") { list.className = "view-tools"; list.innerHTML = '<div class="toolgrp"><div class="toolh">הצעות מ-Claude</div><div class="toolnote">מה ש-Claude הציע בצ\'אט, הצעה אחרי הצעה: רואים איפה היא בתסריט, ומחליטים אם להכניס.</div>' + sugsBox() + '</div>'; sugAuto(); return; }
     if (view === "chars") { list.className = "view-tools"; list.innerHTML = '<div class="toolgrp"><div class="toolh">ניתוח דמויות</div><div class="toolnote">לכל דמות: מה היא רוצה ומה חוסם אותה, לאורך כל הסרט ובכל סצנה.</div>' + charsBox() + '</div>'; return; }
     if (view === "notes") { view = "compare"; lsSet("view", view); renderList(); return; }
@@ -1973,10 +2030,10 @@
   }
   function render() {
     if (!selWatch && W.watchSelection) { selWatch = true; W.watchSelection(function (t) { selCache = t; }); }
-    document.body.classList.toggle("noheader", view === "notes" || view === "compare" || view === "todo" || view === "feedback" || view === "rewrite" || view === "beats" || view === "chars" || view === "acts" || view === "sugs" || view === "talk");
+    document.body.classList.toggle("noheader", view === "notes" || view === "compare" || view === "todo" || view === "feedback" || view === "rewrite" || view === "beats" || view === "chars" || view === "acts" || view === "sugs" || view === "talk" || view === "motifs");
     renderBar();
     renderPlotBar();
-    var hideBars = view === "changes" || view === "tools" || view === "compare" || view === "notes" || view === "todo" || view === "feedback" || view === "rewrite" || view === "answers" || view === "beats" || view === "chars" || view === "acts" || view === "sugs" || view === "talk";
+    var hideBars = view === "changes" || view === "tools" || view === "compare" || view === "notes" || view === "todo" || view === "feedback" || view === "rewrite" || view === "answers" || view === "beats" || view === "chars" || view === "acts" || view === "sugs" || view === "talk" || view === "motifs";
     $("markbar").hidden = hideBars;
     if (hideBars) $("plotbar").hidden = true;
     renderList();
