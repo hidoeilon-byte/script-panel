@@ -593,3 +593,8 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 .todoitem .todoacts { align-items: center; }
 .todoitem .chbtn .icl.chn { display: block; font-size: 10px; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .todoitem .chbtn { flex-direction: column !important; }
+/* stage list opens inline under the buttons, not as a floating box */
+.todoitem .stagewrap.pick { flex: 0 0 100% !important; flex-direction: column; align-items: flex-start; order: 100 !important; }
+.stagewrap .stagelist { position: static !important; box-shadow: none; flex-direction: row !important; flex-wrap: wrap; gap: 4px; margin-top: 6px; width: 100%; box-sizing: border-box; }
+.stagelist .stagepick { flex: 0 0 auto; }
+.stagelist .stagepick i { width: 10px !important; height: 10px !important; min-width: 10px; flex-shrink: 0; border-radius: 50%; display: inline-block !important; }
