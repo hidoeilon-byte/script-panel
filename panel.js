@@ -1633,7 +1633,7 @@
     var ta = document.getElementById(sn.stage === 1 ? "snmine" : "snsum"); if (ta) ta.focus();
   }
   function snPrompt() {
-    return "סכם בשורה אחת, כהערת עבודה קצרה לתסריט, מה הבעיה בקטע הבא לפי מה שכתבתי. בלי הצעות לתיקון ובלי בלוק שינויים, רק השורה.\n\nהקטע:\n«" + (sn.full || sn.q) + "»\n\nמה מפריע לי:\n" + (sn.mine || "");
+    return "סכם בשורה אחת, כהערת עבודה קצרה לתסריט, מה הבעיה בקטע הבא לפי מה שכתבתי. בלי הצעות לתיקון ובלי בלוק שינויים. החזר רק שורה אחת בפורמט: סצנה N: הטקסט | דמות: שם | חלק: אחד מאלה: אירוע מחולל, אקספוזיציה, נקודת מפנה, נקודת מפנה שנייה, נקודת שיא, התרה. מצא את מספר הסצנה לפי התסריט הפתוח. אם אין דמות או חלק, השאר ריק.\n\nהקטע:\n«" + (sn.full || sn.q) + "»\n\nמה מפריע לי:\n" + (sn.mine || "");
   }
   function snSave() {
     var it = { text: sn.mine || ("לעבוד על: " + sn.q), mine: sn.mine || "", done: false, lines: [{ bm: sn.bm, q: sn.q }] };
@@ -1658,7 +1658,7 @@
     if (t.closest("#sncopy")) { copyAndFlash(t.closest("#sncopy"), snPrompt()); return; }
     if (t.closest("#snapply")) {
       var v = (document.getElementById("snsum").value || "").trim();
-      if (v && sn.item) { sn.item.text = v; rwSave(); }
+      if (v && sn.item) { rwApply(sn.item, v); rwSave(); }
       sn = null; snBox(); renderList(); return;
     }
   }, true);
@@ -1667,24 +1667,37 @@
   var rwItems = null;
   function rwLoad() { if (!rwItems) { try { rwItems = Office.context.document.settings.get("scenePanel.rewrite") || []; } catch (e) { rwItems = []; } } return rwItems; }
   function rwSave() { try { var st = Office.context.document.settings; st.set("scenePanel.rewrite", rwItems); st.saveAsync(); } catch (e) {} }
+  function rwApply(it, v) {
+    var t = v.replace(/^[-•*]\s*/, "").replace(/\s*\n\s*/g, " ").trim();
+    var sm = t.match(/סצנ(?:ה|ות)\s*(\d+)/);
+    var chm = t.match(/דמות:\s*([^|]+)/), ptm = t.match(/חלק:\s*([^|]+)/);
+    it.sn = sm ? +sm[1] : 0;
+    it.ch = chm ? chm[1].trim() : "";
+    var pt = ptm ? stNorm(ptm[1].trim()) : "";
+    it.pt = STAGES.indexOf(pt) >= 0 ? pt : "";
+    t = t.replace(/\|?\s*דמות:[^|]*/g, "").replace(/\|?\s*חלק:[^|]*/g, "").replace(/^סצנ(?:ה|ות)[^:]*:\s*/, "").replace(/\|\s*$/, "").trim();
+    it.text = t || v;
+  }
   function renderRewrite(list) {
     var arr = rwLoad(), open = arr.filter(function (t) { return !t.done; }).length;
     var html = '<div class="chgctl"><div class="chgrow"><span class="chgstat">' + open + ' פתוחים מתוך ' + arr.length + '</span></div>' +
       '<div class="snmsg">סמן קטע בתסריט ולחץ 📌 בשורה העליונה.</div></div>';
     html += '<div class="chglist">' + arr.map(function (t, k) {
-      return '<div class="todoitem' + (t.done ? " done" : "") + '">' +
+      var col = stageColorOf(t);
+      return '<div class="todoitem' + (t.done ? " done" : "") + '"' + (col ? ' style="border-inline-start:6px solid ' + col + '"' : "") + '>' +
         '<button class="todocheck rwcheck" data-i="' + k + '">' + (t.done ? "✓" : "") + '</button>' +
         '<div class="todobody"><textarea class="rwta" data-i="' + k + '" rows="2">' + esc(t.text || "") + '</textarea>' +
-        (t.mine && t.mine !== t.text ? '<div class="rwmine">שלי: ' + esc(t.mine) + '</div>' : '') +
         lnkHtml(t, "rw", k) + '</div>' +
-        '<div class="todoacts"><button class="linkbtn rwdel" data-i="' + k + '">מחק</button></div></div>';
+        '<div class="todoacts">' + (t.sn ? '<button class="linkbtn fbscene" data-sn="' + t.sn + '">📍 סצנה ' + t.sn + '</button>' : '') +
+        '<div class="fbcap">' + esc([t.ch, t.pt].filter(Boolean).join(" · ")) + '</div><button class="linkbtn rwdel" data-i="' + k + '">מחק</button></div></div>';
     }).join("") + '</div>';
     if (!arr.length) html += '<div class="empty">עוד אין קטעים לשכתוב.</div>';
     list.innerHTML = html;
   }
   document.addEventListener("click", function (e) {
     if (view !== "rewrite" || !e.target.closest) return;
-    var c = e.target.closest(".rwcheck"), d = e.target.closest(".rwdel");
+    var c = e.target.closest(".rwcheck"), d = e.target.closest(".rwdel"), sc = e.target.closest(".fbscene");
+    if (sc) { W.goToScene(+sc.dataset.sn - 1).catch(showErr); e.stopPropagation(); return; }
     if (c) { var it = rwLoad()[+c.dataset.i]; it.done = !it.done; rwSave(); renderList(); e.stopPropagation(); return; }
     if (d) { rwLoad().splice(+d.dataset.i, 1); rwSave(); renderList(); e.stopPropagation(); return; }
   }, true);
