@@ -562,3 +562,7 @@ textarea.fbta, textarea.ptta, textarea.rwta { overflow: hidden; resize: none; mi
 .minileg .mlg i { width: 12px; height: 12px; border-radius: 50%; display: block; box-sizing: border-box; }
 .minileg .mlg.on { opacity: 1; font-weight: 700; background: rgba(127,127,127,.15); }
 .minileg .mlg.dim { opacity: .35; }
+.todoitem.open .todoacts { flex-wrap: wrap !important; row-gap: 6px; }
+.todoitem.open .stagerow { flex: 0 0 100% !important; width: 100%; box-sizing: border-box; display: flex !important; flex-wrap: wrap; gap: 4px 6px; padding-top: 4px; border-top: 1px solid rgba(127,127,127,.2); }
+.stagerow .stagepick { flex: 0 0 auto !important; white-space: nowrap; }
+.todoitem.open .todoacts > * { white-space: nowrap; }
