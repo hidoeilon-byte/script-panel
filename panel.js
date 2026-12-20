@@ -882,7 +882,10 @@
     return "תקן את ההצעה הזו לתסריט, בסצנה " + it.sn + (sh ? " (" + sh + ")" : "") + ". קרא במסמך רק את הסצנה הזו ואל תשנה את המסמך.\nההצעה הנוכחית:\n" + cur +
       "\nההוראה שלי: " + text + "\nענה בקצרה, ובסוף כתוב בלוק קוד עם \"הצעות לתסריט:\" ובו הצעה אחת בלבד (הצעה 1), באותו פורמט.";
   }
+  var SKILL_LINE = "הפעל את הסקיל fund-screenplay ועבוד לפי הכללים שלו. ענה לי בעברית בלבד.";
+  function withSkill(t) { t = String(t || ""); return t.indexOf("fund-screenplay") === 0 || t.indexOf(SKILL_LINE) === 0 ? t : SKILL_LINE + "\n\n" + t; }
   function sugCopy(text, msgId) {
+    text = withSkill(text);
     var b = $(msgId), done = function () { if (b) b.textContent = "הועתק. הדבק ב-Claude (Cmd+V)"; };
     try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); }); return; } } catch (er) {}
     fallbackCopy(text); done();
@@ -988,6 +991,7 @@
     var txt = "שאלה על סצנה " + n + " בלבד" + (sc && sc.h ? ": \"" + sc.h + "\"" : "") + ". " +
       "קרא במסמך רק את הסצנה הזו, מהכותרת שלה ועד הכותרת של הסצנה הבאה. אל תקרא את שאר המסמך ואל תשנה אותו. ענה בצ'אט בלבד, קצר וממוקד.\n" +
       "השאלה שלי: ";
+    txt = withSkill(txt);
     var old = ic.textContent;
     var done = function () { ic.textContent = "✓"; ic.classList.add("ok"); setTimeout(function () { ic.textContent = old; ic.classList.remove("ok"); }, 1500); };
     try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(txt); done(); }); return; } } catch (er) {}
@@ -1088,9 +1092,10 @@
   function copyFrom(taId, msgId) {
     var ta = $(taId);
     var done = function () { $(msgId).textContent = "הועתק. עכשיו הדבק ב-Claude (Cmd+V)"; };
+    var full = withSkill(ta.value);
     ta.focus(); ta.select();
-    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(ta.value).then(done, function () { document.execCommand("copy"); done(); }); return; } } catch (er) {}
-    try { document.execCommand("copy"); done(); } catch (er2) { $(msgId).textContent = "סמן את הטקסט והעתק ידנית (Cmd+C)"; }
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(full).then(done, function () { fallbackCopy(full); done(); }); return; } } catch (er) {}
+    try { fallbackCopy(full); done(); } catch (er2) { $(msgId).textContent = "סמן את הטקסט והעתק ידנית (Cmd+C)"; }
   }
 
   var STYLES_OK = ["תיאור", "דמות", "דיאלוג", "הערת בימוי", "כותרת סצנה"];
@@ -1643,6 +1648,7 @@
     list.scrollTop = sy;
   }
   function copyAndFlash(btn, text) {
+    text = withSkill(text);
     var done = function () { var old = btn.textContent; btn.textContent = "הועתק ✓"; setTimeout(function () { btn.textContent = old; }, 1800); };
     try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); }); return; } } catch (e) {}
     fallbackCopy(text); done();
@@ -2089,7 +2095,7 @@
     var t = (selCache || "").replace(/\r/g, "\n").trim();
     var flash = function (txt, ms) { var old = btn.textContent; btn.textContent = txt; btn.classList.add("wide"); setTimeout(function () { btn.textContent = old; btn.classList.remove("wide"); }, ms); };
     if (!t) { flash("סמן קודם טקסט", 1800); return; }
-    var msg = "ענה רק על הקטע הבא מתוך התסריט. אל תקרא את שאר המסמך ואל תשנה אותו. ענה בצ'אט בלבד, קצר וממוקד.\nהקטע:\n«" + t + "»\nהשאלה שלי: ";
+    var msg = SKILL_LINE + "\n\n" + "ענה רק על הקטע הבא מתוך התסריט. אל תקרא את שאר המסמך ואל תשנה אותו. ענה בצ'אט בלבד, קצר וממוקד.\nהקטע:\n«" + t + "»\nהשאלה שלי: ";
     var done = function () { flash("הועתק ✓", 1500); };
     try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(msg).then(done, function () { fallbackCopy(msg); done(); }); return; } } catch (er) {}
     fallbackCopy(msg); done();
