@@ -1,4 +1,6 @@
 // Real Word connection (Office.js). Same interface as the dev mock.
+// Claude for Word puts "[Suggested by Claude]" before comments it writes; the tool reads them without it
+function unsug(t) { return String(t || "").trim().replace(/^\[Suggested by Claude\]\s*/i, "").trim(); }
 (function () {
   var SCENE = "כותרת סצנה";
   var KEY = "scenePanel.data";
@@ -410,8 +412,8 @@
           }
           return ctx.sync().then(function () {
             var out = cs.items.map(function (c, i) {
-              var rr = reps[i] && reps[i].items ? reps[i].items.map(function (x) { return (x.content || "").trim(); }) : [];
-              return { id: c.id, text: (c.content || "").trim(), resolved: !!c.resolved, author: c.authorName || "",
+              var rr = reps[i] && reps[i].items ? reps[i].items.map(function (x) { return unsug(x.content); }) : [];
+              return { id: c.id, text: unsug(c.content), resolved: !!c.resolved, author: c.authorName || "",
                        replies: rr,
                        where: (paras[i].text || "").trim().slice(0, 90), style: paras[i].style || "" };
             });
@@ -488,7 +490,7 @@
         var cs = ctx.document.body.getComments();
         cs.load("items/id,items/content");
         return ctx.sync().then(function () {
-          return cs.items.filter(function (c) { return /^\s*השוואה:/.test(c.content || ""); }).map(function (c) { return c.id; });
+          return cs.items.filter(function (c) { return /^\s*השוואה:/.test(unsug(c.content)); }).map(function (c) { return c.id; });
         });
       }).then(function (ids) {
         var done = 0, failed = 0;
